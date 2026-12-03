@@ -175,6 +175,10 @@ TestRun의 진행 단계, 처리 결과와 Quality Gate를 독립적으로 확�
 
 - `GET /api/v1/test-runs`를 호출하고 API data, 빈 결과와 오류를 구분한다.
 - lifecycle status, execution outcome, Quality Gate status와 progress를 표시한다.
+- 목록 응답에 없는 실행 수를 `testCaseCount`에서 계산해 표시하지 않는다. `FINISHED` Run은 snapshot 수만, 진행 중 Run은 snapshot 수와 processed TestCase 수를 표시한다.
+- 각 행의 Run ID 칸에 Run 번호를 포함한 accessible name의 상세 보기 button을 두어 keyboard(Tab, Enter/Space)로 상세에 이동할 수 있다. pointer 사용자를 위한 행 click 이동도 유지한다.
+- 검색 input과 상태 select는 화면에 보이지 않는 label로 accessible name을 가진다.
+- API가 Run을 반환하지 않으면 “실행 이력이 없습니다.”를, 조회된 Run은 있으나 검색어·상태 filter 결과가 0건이면 “검색어나 상태 조건에 맞는 실행이 없습니다.”와 검색어·filter를 초기화하는 “조건 초기화” action을 표시한다.
 - 화면 filter는 제한적이며 OpenAPI의 전체 filter/sort/page와 연결되지 않았다.
 - 자동 갱신이나 진행 Run Polling은 목록에 연결되지 않았다.
 
