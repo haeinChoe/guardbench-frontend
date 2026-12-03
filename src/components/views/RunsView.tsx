@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import type { TestRunListItemRes } from '../../services/testRunService';
 import { listTestRuns } from '../../services/testRunService';
 import { StatusPill } from '../common/StatusPill';
@@ -18,6 +18,7 @@ export const RunsView: React.FC<RunsViewProps> = ({ onGoNewRun, onSelectRun }) =
   const [hasLoadedRuns, setHasLoadedRuns] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -78,9 +79,16 @@ export const RunsView: React.FC<RunsViewProps> = ({ onGoNewRun, onSelectRun }) =
     const processed = run.progress?.processedTestCaseCount ?? 0;
     const total = run.testCaseCount;
     if (run.status === 'FINISHED') {
-      return `${total} snapshots · ${total * 2} executions`;
+      return `${total} snapshots`;
     }
     return `${total} snapshots · 실행 중 (${processed}/${total})`;
+  };
+
+  /** 검색어와 상태 filter를 초기 조건으로 되돌리고 검색 입력으로 focus를 돌려준다. */
+  const handleResetConditions = () => {
+    setSearchTerm('');
+    setFilter('ALL');
+    searchInputRef.current?.focus();
   };
 
   /** Quality Gate 상태를 StatusPill에 전달할 수 있는 형태로 변환 */
@@ -127,8 +135,11 @@ export const RunsView: React.FC<RunsViewProps> = ({ onGoNewRun, onSelectRun }) =
         {/* Table Tools with 7-way filter */}
         <div className="p-4 sm:p-5 border-b border-[#e5e9ee] flex flex-col sm:flex-row justify-between items-center gap-3">
           <div className="relative w-full sm:w-80">
+            <label htmlFor="runs-search" className="sr-only">실행 이력 검색</label>
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8a949e]" size={16} />
             <input
+              ref={searchInputRef}
+              id="runs-search"
               type="text"
               placeholder="실행 ID 또는 Suite ID 검색"
               value={searchTerm}
@@ -136,7 +147,9 @@ export const RunsView: React.FC<RunsViewProps> = ({ onGoNewRun, onSelectRun }) =
               className="w-full pl-10 pr-3.5 py-2 rounded-xl border border-[#e5e9ee] bg-[#f8f9fa] text-xs text-[#17202a] outline-none focus:border-[#1a7f5a] focus:bg-white"
             />
           </div>
+          <label htmlFor="runs-status-filter" className="sr-only">실행 상태 필터</label>
           <select
+            id="runs-status-filter"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             className="w-full sm:w-auto px-3.5 py-2 rounded-xl border border-[#e5e9ee] bg-white text-xs text-[#17202a] outline-none focus:border-[#1a7f5a] font-medium"
@@ -174,7 +187,20 @@ export const RunsView: React.FC<RunsViewProps> = ({ onGoNewRun, onSelectRun }) =
                     onClick={() => onSelectRun(String(run.id))}
                     className="hover:bg-[#fafcfb] transition-colors cursor-pointer"
                   >
-                    <td className="py-4 px-5 font-mono text-[#697586] font-semibold">#{run.id}</td>
+                    <td className="py-4 px-5 font-mono text-[#697586] font-semibold">
+                      <button
+                        type="button"
+                        aria-label={`Run #${run.id} 상세 보기`}
+                        onClick={(event) => {
+                          // 행 click handler가 같은 이동을 다시 호출하지 않도록 전파를 막는다.
+                          event.stopPropagation();
+                          onSelectRun(String(run.id));
+                        }}
+                        className="rounded font-mono font-semibold text-[#697586] hover:text-[#1a7f5a] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a7f5a]"
+                      >
+                        #{run.id}
+                      </button>
+                    </td>
                     <td className="py-4 px-5">
                       <b className="block text-sm text-[#17202a]">Suite #{run.testSuiteId}</b>
                       <small className="text-[11px] text-[#697586]">{progressText(run)}</small>
@@ -198,6 +224,19 @@ export const RunsView: React.FC<RunsViewProps> = ({ onGoNewRun, onSelectRun }) =
                     <td className="py-4 px-5 text-[#697586]">{run.createdAt}</td>
                   </tr>
                 ))
+              ) : hasLoadedRuns && runs.length > 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center text-xs text-[#697586]">
+                    <p>검색어나 상태 조건에 맞는 실행이 없습니다.</p>
+                    <button
+                      type="button"
+                      onClick={handleResetConditions}
+                      className="mt-3 inline-flex items-center justify-center rounded-lg border border-[#dce1e6] bg-white px-3 py-2 text-xs font-bold text-[#43515d] hover:bg-[#f8f9fa] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a7f5a]"
+                    >
+                      조건 초기화
+                    </button>
+                  </td>
+                </tr>
               ) : hasLoadedRuns ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-xs text-[#697586]">
