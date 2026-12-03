@@ -2,9 +2,9 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-09-26
+> Last reviewed: 2026-12-03
 > Canonical source: GitHub repository (`.github/workflows/deploy.yml`); AWS resource definitions are owned by IaC
-> Scope: GitHub Issues #10, #12
+> Scope: GitHub Issues #10, #12, #27
 
 ## 브랜치와 런타임 환경
 
@@ -56,6 +56,10 @@ Workflow는 GitHub Actions OIDC와 repository secret `AWS_DEPLOY_ROLE_ARN`을 �
 ## Component release workflow
 
 `.github/workflows/component-release.yml`은 `workflow_dispatch`로만 실행한다. 입력 version을 `vMAJOR.MINOR.PATCH`로 확인하고 현재 `main` HEAD, 기존 immutable tag 여부를 검사한 뒤 새 tag와 GitHub release를 생성한다. 이 workflow 실행이나 release 생성은 해당 release 작업의 명시적 승인 범위에서만 수행한다.
+
+## Issue 자동 종료 workflow
+
+`.github/workflows/close-issues-on-dev-merge.yml`은 `dev` push마다 실행한다. push commit과 연결된 PR 중 base가 `dev`이고 병합된 PR의 본문에서 `Closes #N`, `Fixes #N`, `Resolves #N` 형식의 참조를 찾아 같은 저장소의 열린 Issue를 완료 상태로 닫는다. PR을 가리키는 참조와 이미 닫힌 Issue는 건너뛴다. GitHub 기본 동작은 기본 branch(`main`) 대상 PR에서만 Issue를 닫으므로 이 workflow가 `dev` 대상 PR을 보완한다. `Refs #N`은 닫지 않는다. job 권한은 `issues: write`, `pull-requests: read`로 제한한다.
 
 ## 실패 확인과 재실행
 

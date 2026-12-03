@@ -125,7 +125,7 @@ API 계약 또는 동기화 사본을 다루기 전에 `package.json`의 실제 
 - commit 전 `git diff --check`, `git status`, staged diff를 확인한다. 커밋은 관련 변경만 포함한다.
 - push 전 `git log --oneline origin/dev..HEAD`, `git diff --stat origin/dev...HEAD`, 전체 diff와 파일 범위를 확인한다.
 - push와 PR 생성은 Issue에 명시된 에이전트 작업 범위 또는 사용자의 별도 명시적 승인 범위에서만 수행한다. 병합은 별도 승인을 요구한다.
-- PR은 `.github/pull_request_template.md`에 따라 현재 Issue, 변경 및 Non-Goals, 계약 영향, 검증 결과와 미실행 항목을 기록한다. 병합으로 Issue를 닫을 때는 `Closes #`, 연결만 할 때는 `Refs #`를 쓴다. `Closes #`는 기본 branch(`main`) 병합에서만 Issue를 자동으로 닫으므로 `dev` 병합 뒤에는 완료된 Issue를 직접 닫는다. 문서-only 변경으로 CI가 실행되지 않는 workflow 조건은 실패로 간주하지 않되 required check 상태는 확인한다.
+- PR은 `.github/pull_request_template.md`에 따라 현재 Issue, 변경 및 Non-Goals, 계약 영향, 검증 결과와 미실행 항목을 기록한다. 병합으로 Issue를 닫을 때는 `Closes #`, 연결만 할 때는 `Refs #`를 쓴다. `dev` 대상 PR의 `Closes #`는 `.github/workflows/close-issues-on-dev-merge.yml`이 병합 push 뒤 같은 저장소의 열린 Issue를 닫는다. 그 외 branch 대상 PR은 기본 branch(`main`)를 제외하면 자동으로 닫히지 않는다. 문서-only 변경으로 CI가 실행되지 않는 workflow 조건은 실패로 간주하지 않되 required check 상태는 확인한다.
 - 병합된 원격 branch는 저장소의 head branch 자동 삭제 설정으로 정리한다. 로컬 worktree와 branch는 보존할 변경과 원격 반영 여부를 사람이 확인한 뒤 `git worktree remove`, `git branch -d`로 정리한다. worktree 제거는 구현 권한에 포함되지 않는다.
 - force push, 기존 tag 변경/삭제, release 생성은 하지 않는다.
 
