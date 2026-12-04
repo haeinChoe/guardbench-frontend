@@ -181,7 +181,7 @@ test('a failed Suite revalidation keeps the confirmed count and offers a retry',
 
   await expect.element(screen.getByText('최신 데이터를 불러오지 못해 이전 데이터를 표시합니다.')).toBeVisible();
   await expect.element(cardCount).toHaveTextContent('2');
-  await screen.getByRole('button', { name: '닫기', exact: true }).click();
+  await screen.getByRole('button', { name: '테스트 스위트 상세 닫기' }).click();
   await screen.getByRole('button', { name: '다시 시도' }).click();
   await expect.poll(() => requests.filter(({ method, url }) => method === 'GET' && url.pathname.endsWith('/test-suites')).length).toBe(3);
   await expect.element(cardCount).toHaveTextContent('2');

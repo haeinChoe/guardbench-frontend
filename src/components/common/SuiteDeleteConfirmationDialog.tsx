@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { Loader2, Trash2 } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { Loader2 } from 'lucide-react';
+import { LAYER_CLASS } from '../../config/layers';
 import type { TestSuite } from '../../types';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { deleteTestSuite } from '../../services/testSuiteService';
@@ -53,8 +55,8 @@ export const SuiteDeleteConfirmationDialog: React.FC<SuiteDeleteConfirmationDial
     }
   };
 
-  return (
-    <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/50 p-4">
+  return createPortal(
+    <div className={`fixed inset-0 ${LAYER_CLASS.dialog} flex items-center justify-center bg-scrim p-4`}>
       <section
         ref={dialogRef}
         role="alertdialog"
@@ -62,19 +64,12 @@ export const SuiteDeleteConfirmationDialog: React.FC<SuiteDeleteConfirmationDial
         aria-labelledby="delete-suite-title"
         aria-describedby="delete-suite-description"
         tabIndex={-1}
-        className="w-full max-w-md rounded-2xl border border-[#f1c4bf] bg-white p-6 shadow-2xl"
+        className="w-full max-w-md rounded-lg border border-line-strong bg-panel p-6"
       >
-        <div className="flex items-start gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#fff0ef] text-[#bd3b35]">
-            <Trash2 size={19} />
-          </div>
-          <div>
-            <h2 id="delete-suite-title" className="text-base font-extrabold text-[#17202a]">테스트 스위트를 삭제할까요?</h2>
-            <p id="delete-suite-description" className="mt-2 text-xs leading-relaxed text-[#586473]">
-              <b className="text-[#17202a]">{suite.name}</b>과 현재 소속된 TestCase가 영구 삭제됩니다. 기존 Run과 Snapshot, 실행·평가 결과는 유지됩니다.
-            </p>
-          </div>
-        </div>
+        <h2 id="delete-suite-title" className="m-0 text-lg font-semibold text-ink">테스트 스위트를 삭제할까요?</h2>
+        <p id="delete-suite-description" className="m-0 mt-2 text-sm leading-relaxed text-sub">
+          <span className="font-medium text-ink">{suite.name}</span>과 현재 소속된 TestCase가 영구 삭제됩니다. 기존 Run과 Snapshot, 실행·평가 결과는 유지됩니다.
+        </p>
         {deleteError !== null && (
           <div className="mt-4">
             <RequestErrorBanner
@@ -90,7 +85,7 @@ export const SuiteDeleteConfirmationDialog: React.FC<SuiteDeleteConfirmationDial
             type="button"
             onClick={onClose}
             disabled={isDeleting}
-            className="rounded-lg border border-[#dce1e6] px-4 py-2 text-xs font-bold text-[#4e5a68] hover:bg-[#f5f7f8] disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-10 rounded-md border border-line-strong bg-panel px-4 text-sm text-ink hover:bg-select disabled:cursor-not-allowed disabled:text-off"
           >
             취소
           </button>
@@ -98,12 +93,13 @@ export const SuiteDeleteConfirmationDialog: React.FC<SuiteDeleteConfirmationDial
             type="button"
             onClick={handleDelete}
             disabled={isDeleting}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#bd3b35] px-4 py-2 text-xs font-bold text-white hover:bg-[#9f2f2a] disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-10 items-center gap-1.5 rounded-md bg-fail px-4 text-sm text-on-solid hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isDeleting && <Loader2 size={14} className="animate-spin" />} {isDeleting ? '삭제 중...' : '삭제하기'}
           </button>
         </div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 };

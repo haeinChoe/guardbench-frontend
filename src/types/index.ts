@@ -48,8 +48,6 @@ export interface TestSuite {
   passRate: string;
   lastRun: string;
   status: SuiteStatus;
-  icon: string;
-  tintBg: string;
   testCases?: TestCase[];
 }
 

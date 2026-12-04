@@ -1,16 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { TestSuite, SuiteStatus } from '../../types';
 import { CreateSuiteModal } from '../common/CreateSuiteModal';
-import { SuiteDetailModal } from '../common/SuiteDetailModal';
-import { Plus, Loader2 } from 'lucide-react';
+import { SuiteDetailPanel, type SuiteDetailPanelGuard } from '../common/SuiteDetailPanel';
 import { getTestSuites } from '../../services/testSuiteService';
 import { RequestErrorBanner } from '../common/RequestErrorBanner';
 
 interface SuitesViewProps {
   onNotify: (msg: string) => void;
+  onGoNewRun?: () => void;
 }
 
-export const SuitesView: React.FC<SuitesViewProps> = ({ onNotify }) => {
+const primaryButton = 'inline-flex h-10 items-center justify-center rounded-md bg-solid px-3.5 text-sm text-on-solid hover:opacity-90';
+
+/** 스위트 목록(왼쪽)과 선택한 스위트의 TestCase 패널(오른쪽). */
+export const SuitesView: React.FC<SuitesViewProps> = ({ onNotify, onGoNewRun }) => {
   const [selectedSuite, setSelectedSuite] = useState<TestSuite | null>(null);
   const [isCreateSuiteOpen, setIsCreateSuiteOpen] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
@@ -18,6 +21,20 @@ export const SuitesView: React.FC<SuitesViewProps> = ({ onNotify }) => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [hasLoadedSuites, setHasLoadedSuites] = useState(false);
   const [loadError, setLoadError] = useState<unknown>(null);
+  // 처음 목록을 받았을 때 한 번만 첫 스위트를 연다. 사용자가 패널을 닫으면 다시 열지 않는다.
+  const autoSelectedRef = useRef(false);
+  const panelGuardRef = useRef<SuiteDetailPanelGuard>('clean');
+
+  const handlePanelGuardChange = useCallback((guard: SuiteDetailPanelGuard) => {
+    panelGuardRef.current = guard;
+  }, []);
+
+  const selectSuite = (suite: TestSuite) => {
+    if (suite.id === selectedSuite?.id) return;
+    if (panelGuardRef.current === 'saving') return;
+    if (panelGuardRef.current === 'dirty' && !window.confirm('저장하지 않은 입력이 있습니다. 다른 스위트를 열까요?')) return;
+    setSelectedSuite(suite);
+  };
 
   const updateCaseCount = (
     suite: TestSuite,
@@ -45,7 +62,7 @@ export const SuitesView: React.FC<SuitesViewProps> = ({ onNotify }) => {
       try {
         const res = await getTestSuites();
         if (isMounted) {
-          const mappedSuites: TestSuite[] = (res.items || []).map((item, idx) => ({
+          const mappedSuites: TestSuite[] = (res.items || []).map((item) => ({
             id: String(item.id),
             name: item.name,
             description: item.description || '',
@@ -53,12 +70,14 @@ export const SuitesView: React.FC<SuitesViewProps> = ({ onNotify }) => {
             passRate: '—',
             lastRun: '—',
             status: '활성' as SuiteStatus,
-            icon: ['🛡️', '📊', '🔒', '⌘', '文'][idx % 5],
-            tintBg: ['#e9f7f1', '#eef5fc', '#f3eeed', '#f3effa', '#fff7e8'][idx % 5],
           }));
           setSuites(mappedSuites);
           setSelectedSuite((current) => {
-            if (!current) return current;
+            if (!current) {
+              if (autoSelectedRef.current) return current;
+              autoSelectedRef.current = true;
+              return mappedSuites[0] ?? null;
+            }
             return mappedSuites.find((suite) => suite.id === current.id) ?? current;
           });
           setHasLoadedSuites(true);
@@ -78,29 +97,24 @@ export const SuitesView: React.FC<SuitesViewProps> = ({ onNotify }) => {
     };
   }, [reloadToken]);
 
+  const totalCases = suites.reduce((sum, suite) => sum + suite.caseCount, 0);
+
   return (
-    <section className="space-y-6 animate-rise">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <div className="text-[#1a7f5a] text-xs font-black tracking-widest uppercase mb-1.5 flex items-center gap-2">
-            <span>Test catalog</span>
-            {isLoading && <Loader2 size={13} className="animate-spin text-[#1a7f5a]" />}
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#17202a]">테스트 스위트</h1>
-          <p className="text-[#697586] text-sm mt-1.5 leading-relaxed">
-            검증 목적별 테스트 케이스를 관리합니다. 카드를 클릭하여 소속 TestCase를 관리할 수 있습니다.
+    <section aria-busy={isLoading} className="flex flex-col gap-8 animate-rise">
+      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="flex flex-col gap-2">
+          <h1 className="m-0 text-[34px] font-bold leading-tight tracking-tight text-ink">테스트 스위트</h1>
+          <p className="m-0 text-[15px] text-sub">
+            {hasLoadedSuites
+              ? <>스위트 <span className="gb-num text-ink">{suites.length}</span>개 · TestCase <span className="gb-num text-ink">{totalCases}</span>건. 스위트를 고르면 소속 TestCase를 관리할 수 있습니다.</>
+              : '검증 목적별 테스트 케이스를 관리합니다.'}
           </p>
         </div>
-        <button
-          onClick={() => setIsCreateSuiteOpen(true)}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#17202a] text-white text-sm font-bold shadow-sm hover:bg-[#253545] transition-all"
-        >
-          <Plus size={16} /> 스위트 만들기
+        <button type="button" onClick={() => setIsCreateSuiteOpen(true)} className={primaryButton}>
+          스위트 만들기
         </button>
-      </div>
+      </header>
 
-      {/* Error Banner */}
       {loadError !== null && (
         <RequestErrorBanner
           error={loadError}
@@ -110,71 +124,74 @@ export const SuitesView: React.FC<SuitesViewProps> = ({ onNotify }) => {
         />
       )}
 
-      {/* Suite Card Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {suites.length > 0 ? (
-          suites.map((suite) => (
-            <article
-              key={suite.id}
-              role="button"
-              tabIndex={0}
-              onClick={() => setSelectedSuite(suite)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  event.preventDefault();
-                  setSelectedSuite(suite);
-                }
-              }}
-              className="bg-white border border-[#e5e9ee] rounded-2xl p-5 shadow-[0_3px_15px_rgba(17,31,44,0.025)] hover:-translate-y-0.5 hover:shadow-lg transition-all cursor-pointer flex flex-col justify-between group"
-            >
-              <div>
-                <div className="w-10 h-10 rounded-xl grid place-items-center text-lg font-bold" style={{ backgroundColor: suite.tintBg }}>
-                  {suite.icon}
-                </div>
-                <h3 className="text-base font-bold text-[#17202a] group-hover:text-[#1a7f5a] mt-4 mb-2">
-                  {suite.name}
-                </h3>
-                <p className="text-xs text-[#697586] leading-relaxed line-clamp-2">{suite.description}</p>
-              </div>
-
-              <div className="pt-4 mt-4 border-t border-[#e5e9ee] text-[10px] text-[#697586]">
-                <div>
-                  <b aria-label={`${suite.name} 테스트 케이스 수`} className="block text-sm text-[#17202a]">{suite.caseCount}</b>
-                  테스트 케이스
-                </div>
-              </div>
-            </article>
-          ))
-        ) : hasLoadedSuites ? (
-          <div className="col-span-full rounded-2xl border-2 border-dashed border-[#dce1e6] bg-[#fafbfc] px-6 py-12 text-center">
-            <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-[#eef1f4] text-[#697586]">
-              <Plus size={20} />
-            </div>
-            <h3 className="mt-4 text-base font-bold text-[#17202a]">아직 테스트 스위트가 없습니다</h3>
-            <p className="mt-1 text-xs text-[#697586]">첫 스위트를 만들어 정책 회귀 검증을 시작해 보세요.</p>
-            <button
-              type="button"
-              onClick={() => setIsCreateSuiteOpen(true)}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#17202a] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#253545]"
-            >
-              <Plus size={14} /> 스위트 만들기
-            </button>
+      {!hasLoadedSuites && isLoading && (
+        <div role="status" aria-label="테스트 스위트 목록을 불러오는 중" className="grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <div className="flex flex-col gap-2">
+            {[0, 1, 2].map((index) => <div key={index} className="h-[76px] rounded-lg bg-track motion-safe:animate-pulse" />)}
           </div>
-        ) : null}
-      </div>
+          <div className="h-[320px] rounded-lg bg-track motion-safe:animate-pulse" />
+        </div>
+      )}
 
-      {/* Suite Detail & TestCase Manager Modal */}
-      <SuiteDetailModal
-        key={selectedSuite?.id ?? 'closed'}
-        suite={selectedSuite}
-        onClose={() => setSelectedSuite(null)}
-        onDeleted={() => {
-          setSelectedSuite(null);
-          setReloadToken((token) => token + 1);
-        }}
-        onCaseCountChanged={handleCaseCountChanged}
-        onNotify={onNotify}
-      />
+      {hasLoadedSuites && suites.length === 0 && (
+        <div className="flex flex-col items-start gap-4 rounded-lg border border-dashed border-line-strong px-6 py-12 sm:items-center sm:text-center">
+          <h2 className="m-0 text-lg font-semibold text-ink">아직 테스트 스위트가 없습니다</h2>
+          <p className="m-0 text-sm text-sub">첫 스위트를 만들어 정책 회귀 검증을 시작해 보세요.</p>
+          <button type="button" onClick={() => setIsCreateSuiteOpen(true)} className={primaryButton}>
+            스위트 만들기
+          </button>
+        </div>
+      )}
+
+      {suites.length > 0 && (
+        <div className={`grid items-start gap-6 ${selectedSuite ? 'lg:grid-cols-[320px_minmax(0,1fr)]' : ''}`}>
+          <nav aria-label="테스트 스위트 목록">
+            <ul className={`m-0 grid list-none gap-2 p-0 ${selectedSuite ? '' : 'sm:grid-cols-2 lg:grid-cols-3'}`}>
+              {suites.map((suite) => {
+                const isSelected = suite.id === selectedSuite?.id;
+                return (
+                  <li key={suite.id}>
+                    <button
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => selectSuite(suite)}
+                      className={`flex w-full items-start justify-between gap-4 rounded-lg border px-4 py-3.5 text-left ${
+                        isSelected ? 'border-ink bg-select' : 'border-line bg-panel hover:border-line-strong'
+                      }`}
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium text-ink">{suite.name}</span>
+                        {suite.description && <span className="mt-0.5 line-clamp-2 block text-[13px] text-sub">{suite.description}</span>}
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span aria-label={`${suite.name} 테스트 케이스 수`} className="gb-num block text-lg leading-none text-ink">{suite.caseCount}</span>
+                        <span className="text-xs text-sub">케이스</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          {selectedSuite && (
+            <SuiteDetailPanel
+              key={selectedSuite.id}
+              suite={selectedSuite}
+              onClose={() => setSelectedSuite(null)}
+              onDeleted={() => {
+                setSelectedSuite(null);
+                setReloadToken((token) => token + 1);
+              }}
+              onCaseCountChanged={handleCaseCountChanged}
+              onNotify={onNotify}
+              onGoNewRun={onGoNewRun}
+              onGuardChange={handlePanelGuardChange}
+            />
+          )}
+        </div>
+      )}
+
       <CreateSuiteModal
         isOpen={isCreateSuiteOpen}
         onClose={() => setIsCreateSuiteOpen(false)}
