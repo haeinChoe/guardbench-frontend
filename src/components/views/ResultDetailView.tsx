@@ -178,7 +178,9 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
   const [resultPage, setResultPage] = useState(1);
   const [filters, setFilters] = useState<ResultFilters>(EMPTY_RESULT_FILTERS);
   const [attentionTypes, setAttentionTypes] = useState<TestRunResultAttentionType[]>([]);
-  const [selected, setSelected] = useState<TestRunResultListItemRes | null>(null);
+  // 선택한 케이스는 Run id와 함께 기억해, 다른 Run으로 바뀌면 자연히 닫힌다.
+  const [selection, setSelection] = useState<{ runId: string | undefined; item: TestRunResultListItemRes } | null>(null);
+  const selected = selection && selection.runId === selectedRunId ? selection.item : null;
   const casePanelHeadingRef = useRef<HTMLHeadingElement>(null);
   // 케이스 패널을 닫으면 패널을 연 버튼으로 focus를 돌려준다.
   const casePanelTriggerRef = useRef<HTMLElement | null>(null);
@@ -228,11 +230,6 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
     if (regressionRefreshed) notifiedFinishedRunIdRef.current = selectedRunId;
   }, [detail?.id, detail?.status, onRunFinished, selectedRunId]);
 
-  // 다른 Run으로 바뀌면 이전 Run의 케이스 패널을 닫는다.
-  useEffect(() => {
-    setSelected(null);
-  }, [selectedRunId]);
-
   const selectedSnapshotId = selected?.testCaseSnapshotId ?? null;
   useEffect(() => {
     if (selectedSnapshotId !== null) casePanelHeadingRef.current?.focus();
@@ -240,11 +237,11 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
 
   const openCasePanel = (item: TestRunResultListItemRes, trigger: HTMLElement) => {
     casePanelTriggerRef.current = trigger;
-    setSelected(item);
+    setSelection({ runId: selectedRunId, item });
   };
 
   const closeCasePanel = useCallback(() => {
-    setSelected(null);
+    setSelection(null);
     const trigger = casePanelTriggerRef.current;
     casePanelTriggerRef.current = null;
     if (trigger?.isConnected) trigger.focus();

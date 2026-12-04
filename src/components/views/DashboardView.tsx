@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StatCard } from '../common/StatCard';
 import { StatusGlyph } from '../common/StatusMark';
-import { presentStatus } from '../common/StatusPill';
+import { presentStatus } from '../common/statusPresentation';
 import { RequestErrorBanner } from '../common/RequestErrorBanner';
 import { formatShortDateTime } from '../common/dateTime';
 import { progressStatusLabel } from '../common/statusLabels';

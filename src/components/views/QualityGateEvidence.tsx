@@ -2,30 +2,13 @@ import { useId, type ReactNode } from 'react';
 import type { QualityGateMetricRes, QualityGateMetricsRes, QualityGateStatus } from '../../services/testRunService';
 import { StatusGlyph } from '../common/StatusMark';
 import {
+  QUALITY_GATE_METRIC_KEYS as METRIC_KEYS,
   QUALITY_GATE_METRIC_PRESENTATION,
   qualityGatePercentageLabels,
   qualityGatePresentation,
+  qualityGateVerdictSentences,
+  type QualityGateMetricKey as MetricKey,
 } from './qualityGatePresentation';
-
-type MetricKey = keyof typeof QUALITY_GATE_METRIC_PRESENTATION;
-const METRIC_KEYS = Object.keys(QUALITY_GATE_METRIC_PRESENTATION) as MetricKey[];
-
-/**
- * 판정 문장. 서버가 준 passed로 충족·미달을 정하고 value와 threshold를 다시 비교하지 않는다.
- */
-export const qualityGateVerdictSentences = (metrics: QualityGateMetricsRes | null) => {
-  if (!metrics) return [];
-  const sentence = (key: MetricKey) => {
-    const metric = metrics[key];
-    const { valueLabel, thresholdLabel } = qualityGatePercentageLabels(metric.value, metric.threshold);
-    const label = QUALITY_GATE_METRIC_PRESENTATION[key].label;
-    return metric.passed
-      ? { key, passed: true, text: `${label} ${valueLabel}는 기준 ${thresholdLabel}를 충족했습니다.` }
-      : { key, passed: false, text: `${label} ${valueLabel}가 최소 기준 ${thresholdLabel}에 미달했습니다.` };
-  };
-  // 미달한 지표를 먼저 말한다.
-  return METRIC_KEYS.map(sentence).sort((a, b) => Number(a.passed) - Number(b.passed));
-};
 
 export interface QualityGateHeadlineProps {
   status: QualityGateStatus | null;

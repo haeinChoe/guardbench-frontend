@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import type { TestRunListItemRes } from '../../services/testRunService';
 import { listTestRuns } from '../../services/testRunService';
-import { StatusPill, presentStatus } from '../common/StatusPill';
+import { StatusPill } from '../common/StatusPill';
+import { presentStatus } from '../common/statusPresentation';
 import { StatusGlyph } from '../common/StatusMark';
 import { RequestErrorBanner } from '../common/RequestErrorBanner';
 import { formatFullDateTime, formatShortDateTime } from '../common/dateTime';
