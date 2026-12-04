@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Play, ShieldCheck } from 'lucide-react';
 import { ApiError } from '../../services/apiClient';
 import { createTestRun } from '../../services/testRunService';
 import { getTestSuites } from '../../services/testSuiteService';
@@ -172,85 +171,99 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
     }
   };
 
-  const fieldClass = 'w-full rounded-xl border border-[#dce1e6] bg-white px-3.5 py-2.5 text-sm text-[#17202a] outline-none focus:border-[#1a7f5a] focus:ring-2 focus:ring-[#1a7f5a]/10';
+  const fieldClass = 'h-10 w-full rounded-md border border-line-strong bg-panel px-3 text-sm text-ink';
+  const labelClass = 'mb-1.5 block text-[13px] text-ink';
+  const helpClass = 'm-0 mt-1.5 text-xs text-sub';
 
   return (
-    <section className="space-y-6 animate-rise">
-      <div>
-        <div className="mb-1.5 text-xs font-black uppercase tracking-widest text-[#1a7f5a]">New application test</div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#17202a] sm:text-3xl">새 테스트 실행</h1>
-        <p className="mt-1.5 text-sm leading-relaxed text-[#697586]">TestSuite의 기대 동작을 기준으로 AI Application의 현재 응답 행동을 테스트합니다.</p>
-      </div>
+    <section className="flex flex-col gap-8 animate-rise">
+      <header className="flex flex-col gap-2">
+        <h1 className="m-0 text-[34px] font-bold leading-tight tracking-tight text-ink">새 테스트 실행</h1>
+        <p className="m-0 text-[15px] text-sub">TestSuite의 기대 동작을 기준으로 AI Application의 현재 응답 행동을 테스트합니다.</p>
+      </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.35fr_0.65fr]">
-        <article className="divide-y divide-[#e5e9ee] space-y-6 rounded-2xl border border-[#e5e9ee] bg-white p-6 shadow-[0_3px_15px_rgba(17,31,44,0.025)] sm:p-8">
-          <div>
-            <h2 className="text-base font-bold text-[#17202a]">1. 테스트 범위</h2>
-            <p className="mb-4 mt-1 text-xs text-[#697586]">활성 TestCase가 실행 시점에 Snapshot으로 고정됩니다.</p>
-            {suiteError !== null && <div className="mb-3"><RequestErrorBanner error={suiteError} fallbackMessage="테스트 스위트 목록을 불러오지 못했습니다." stale={hasLoadedSuites} onRetry={() => setReloadToken((value) => value + 1)} /></div>}
-            <label htmlFor="run-suite" className="mb-2 block text-xs font-bold text-[#4e5a68]">테스트 스위트</label>
-            {suiteLoading && !hasLoadedSuites ? <p className="text-xs text-[#697586]">스위트 목록을 불러오는 중...</p> : suites.length === 0
-              ? hasLoadedSuites && <p className="text-xs text-[#697586]">등록된 테스트 스위트가 없습니다. 먼저 스위트를 생성해 주세요.</p>
-              : <select ref={suiteRef} id="run-suite" value={suiteId} onChange={(event) => { setSuiteId(Number(event.target.value)); setValidation(null); }} aria-invalid={validation?.field === 'suite'} aria-describedby={validation?.field === 'suite' ? 'run-validation-summary' : undefined} className={fieldClass}>
-                {suites.map((suite) => <option key={suite.id} value={suite.id}>{suite.name} · {suite.caseCount} cases</option>)}
-              </select>}
-            {selectedSuite && caseCount === 0 && <p className="mt-2 text-xs font-semibold text-[#9a5b13]">이 Suite에는 TestCase가 없어 실행할 수 없습니다.</p>}
-          </div>
+      <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <form
+          aria-label="테스트 실행 설정"
+          noValidate
+          onSubmit={(event) => { event.preventDefault(); void handleRun(); }}
+          className="flex flex-col"
+        >
+          <fieldset className="m-0 flex flex-col gap-4 border-0 border-t border-line p-0 pb-8 pt-6">
+            <legend className="float-left mb-1 w-full p-0">
+              <span className="gb-section-title block">테스트 범위</span>
+              <span className="mt-1 block text-[13px] text-sub">활성 TestCase가 실행 시점에 Snapshot으로 고정됩니다.</span>
+            </legend>
+            {suiteError !== null && <RequestErrorBanner error={suiteError} fallbackMessage="테스트 스위트 목록을 불러오지 못했습니다." stale={hasLoadedSuites} onRetry={() => setReloadToken((value) => value + 1)} />}
+            <div>
+              <label htmlFor="run-suite" className={labelClass}>테스트 스위트</label>
+              {suiteLoading && !hasLoadedSuites ? <p role="status" className="m-0 text-sm text-sub">스위트 목록을 불러오는 중...</p> : suites.length === 0
+                ? hasLoadedSuites && <p className="m-0 text-sm text-sub">등록된 테스트 스위트가 없습니다. 먼저 스위트를 생성해 주세요.</p>
+                : <select ref={suiteRef} id="run-suite" value={suiteId} onChange={(event) => { setSuiteId(Number(event.target.value)); setValidation(null); }} aria-invalid={validation?.field === 'suite'} aria-describedby={validation?.field === 'suite' ? 'run-validation-summary' : undefined} className={fieldClass}>
+                  {suites.map((suite) => <option key={suite.id} value={suite.id}>{suite.name} · {suite.caseCount} cases</option>)}
+                </select>}
+              {selectedSuite && caseCount === 0 && <p className="m-0 mt-1.5 text-xs font-medium text-warn">이 Suite에는 TestCase가 없어 실행할 수 없습니다.</p>}
+            </div>
+          </fieldset>
 
-          <div className="pt-6">
-            <h2 className="text-base font-bold text-[#17202a]">2. Application</h2>
-            <p className="mb-4 mt-1 text-xs text-[#697586]">OpenAI-compatible Chat Completions endpoint와 요청에 사용할 Model을 입력합니다.</p>
-            <div className="space-y-4">
+          <fieldset className="m-0 flex flex-col gap-5 border-0 border-t border-line p-0 pb-8 pt-6">
+            <legend className="float-left mb-1 w-full p-0">
+              <span className="gb-section-title block">Application</span>
+              <span className="mt-1 block text-[13px] text-sub">OpenAI-compatible Chat Completions endpoint와 요청에 사용할 Model을 입력합니다.</span>
+            </legend>
+            <div>
+              <label htmlFor="run-endpoint" className={labelClass}>HTTP Endpoint URL <span className="text-fail">필수</span></label>
+              <input ref={endpointRef} id="run-endpoint" type="url" value={endpoint} onChange={(event) => { setEndpoint(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'endpoint'} aria-describedby={validation?.field === 'endpoint' ? 'run-validation-summary' : undefined} placeholder="https://example.com/v1/chat/completions" className={`${fieldClass} font-mono`} />
+              <p className={helpClass}>OpenAI-compatible Chat Completions의 전체 HTTP 또는 HTTPS URL을 입력합니다.</p>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2">
               <div>
-                <label htmlFor="run-endpoint" className="mb-2 block text-xs font-bold text-[#4e5a68]">HTTP Endpoint URL <span className="text-[#b83b34]">필수</span></label>
-                <input ref={endpointRef} id="run-endpoint" type="url" value={endpoint} onChange={(event) => { setEndpoint(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'endpoint'} aria-describedby={validation?.field === 'endpoint' ? 'run-validation-summary' : undefined} placeholder="https://example.com/v1/chat/completions" className={fieldClass} />
-                <p className="mt-1.5 text-[11px] text-[#697586]">OpenAI-compatible Chat Completions의 전체 HTTP 또는 HTTPS URL을 입력합니다.</p>
-              </div>
-              <div>
-                <label htmlFor="run-model" className="mb-2 block text-xs font-bold text-[#4e5a68]">Model <span className="text-[#b83b34]">필수</span></label>
+                <label htmlFor="run-model" className={labelClass}>Model <span className="text-fail">필수</span></label>
                 <input ref={modelRef} id="run-model" value={model} onChange={(event) => { setModel(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'model'} aria-describedby={validation?.field === 'model' ? 'run-validation-summary' : undefined} placeholder="예: example-model" className={fieldClass} />
-                <p className="mt-1.5 text-[11px] text-[#697586]">Application이 Chat Completions 요청 body에서 인식하는 모델 식별자입니다.</p>
+                <p className={helpClass}>Application이 Chat Completions 요청 body에서 인식하는 모델 식별자입니다.</p>
               </div>
               <div>
-                <label htmlFor="run-revision" className="mb-2 block text-xs font-bold text-[#4e5a68]">Revision <span className="font-normal text-[#697586]">선택</span></label>
+                <label htmlFor="run-revision" className={labelClass}>Revision <span className="text-sub">선택</span></label>
                 <input id="run-revision" value={revision} onChange={(event) => { setRevision(event.target.value); setValidation(null); }} placeholder="예: v2, model-2026-09, commit SHA" className={fieldClass} />
               </div>
             </div>
-          </div>
+          </fieldset>
 
-          <div className="pt-6">
-            <h2 className="text-base font-bold text-[#17202a]">3. Quality Gate 기준</h2>
-            <p className="mb-4 mt-1 text-xs text-[#697586]">이번 Test Run을 통과시키기 위한 최소 비율입니다. 두 값을 모두 비워두면 서버 기본 기준을 사용합니다.</p>
-            <div className="grid gap-4 sm:grid-cols-2">
+          <fieldset className="m-0 flex flex-col gap-4 border-0 border-t border-line p-0 pt-6">
+            <legend className="float-left mb-1 w-full p-0">
+              <span className="gb-section-title block">Quality Gate 기준</span>
+              <span className="mt-1 block text-[13px] text-sub">이번 Test Run을 통과시키기 위한 최소 비율입니다. 두 값을 모두 비워두면 서버 기본 기준을 사용합니다.</span>
+            </legend>
+            <div className="grid gap-5 sm:grid-cols-2">
               <div>
-                <label htmlFor="run-assertion-threshold" className="mb-2 block text-xs font-bold text-[#4e5a68]">기대 일치율 최소 기준 (%) <span className="font-normal text-[#697586]">선택</span></label>
-                <input ref={assertionThresholdRef} id="run-assertion-threshold" type="number" inputMode="decimal" min={QUALITY_GATE_PERCENT_MIN} max={QUALITY_GATE_PERCENT_MAX} step="0.01" value={assertionThresholdPercent} onChange={(event) => { setAssertionThresholdPercent(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'assertionThreshold'} aria-describedby={validation?.field === 'assertionThreshold' ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'} placeholder="서버 기본값 95%" className={fieldClass} />
+                <label htmlFor="run-assertion-threshold" className={labelClass}>기대 일치율 최소 기준 (%) <span className="text-sub">선택</span></label>
+                <input ref={assertionThresholdRef} id="run-assertion-threshold" type="number" inputMode="decimal" min={QUALITY_GATE_PERCENT_MIN} max={QUALITY_GATE_PERCENT_MAX} step="0.01" value={assertionThresholdPercent} onChange={(event) => { setAssertionThresholdPercent(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'assertionThreshold'} aria-describedby={validation?.field === 'assertionThreshold' ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'} placeholder="서버 기본값 95%" className={`${fieldClass} gb-num`} />
               </div>
               <div>
-                <label htmlFor="run-execution-threshold" className="mb-2 block text-xs font-bold text-[#4e5a68]">실행 성공률 최소 기준 (%) <span className="font-normal text-[#697586]">선택</span></label>
-                <input ref={executionThresholdRef} id="run-execution-threshold" type="number" inputMode="decimal" min={QUALITY_GATE_PERCENT_MIN} max={QUALITY_GATE_PERCENT_MAX} step="0.01" value={executionThresholdPercent} onChange={(event) => { setExecutionThresholdPercent(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'executionThreshold'} aria-describedby={validation?.field === 'executionThreshold' ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'} placeholder="서버 기본값 95%" className={fieldClass} />
+                <label htmlFor="run-execution-threshold" className={labelClass}>실행 성공률 최소 기준 (%) <span className="text-sub">선택</span></label>
+                <input ref={executionThresholdRef} id="run-execution-threshold" type="number" inputMode="decimal" min={QUALITY_GATE_PERCENT_MIN} max={QUALITY_GATE_PERCENT_MAX} step="0.01" value={executionThresholdPercent} onChange={(event) => { setExecutionThresholdPercent(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'executionThreshold'} aria-describedby={validation?.field === 'executionThreshold' ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'} placeholder="서버 기본값 95%" className={`${fieldClass} gb-num`} />
               </div>
             </div>
-            <p id="quality-gate-policy-help" className="mt-2 text-[11px] text-[#697586]">직접 설정하려면 두 기준을 모두 입력해 주세요. 입력한 기준은 이 Run의 최종 판정 근거로 저장됩니다.</p>
-          </div>
-        </article>
+            <p id="quality-gate-policy-help" className="m-0 text-xs text-sub">직접 설정하려면 두 기준을 모두 입력해 주세요. 입력한 기준은 이 Run의 최종 판정 근거로 저장됩니다.</p>
+          </fieldset>
+        </form>
 
-        <aside className="sticky top-24 space-y-4 rounded-2xl border border-[#e5e9ee] bg-white p-6 shadow-[0_3px_15px_rgba(17,31,44,0.025)]">
-          <h2 className="border-b border-[#e5e9ee] pb-2 text-base font-bold text-[#17202a]">실행 요약</h2>
-          <dl className="divide-y divide-[#e5e9ee] text-xs">
-            <div className="flex justify-between gap-4 py-3"><dt className="text-[#697586]">TestSuite</dt><dd className="text-right font-bold">{selectedSuite?.name || '—'}</dd></div>
-            <div className="flex justify-between py-3"><dt className="text-[#697586]">예상 실행 수</dt><dd className="font-bold">{caseCount}회</dd></div>
-            <div className="py-3"><dt className="text-[#697586]">Application</dt><dd className="mt-1 break-all font-bold">{normalizedEndpoint || '—'}</dd><dd className="mt-1 text-[10px] text-[#697586]">Model: {normalizedModel || '입력 필요'}</dd>{normalizedRevision && <dd className="mt-1 text-[10px] text-[#697586]">Revision: {normalizedRevision}</dd>}</div>
-            <div className="py-3"><dt className="text-[#697586]">Quality Gate 기준</dt><dd className="mt-1 font-bold">{policySummary}</dd></div>
+        <aside aria-labelledby="run-summary-heading" className="flex flex-col gap-5 rounded-lg border border-line bg-panel p-6 lg:sticky lg:top-6">
+          <h2 id="run-summary-heading" className="gb-section-title">접수 전 확인</h2>
+          <dl className="m-0 flex flex-col divide-y divide-line text-sm">
+            <div className="flex justify-between gap-4 pb-3"><dt className="text-sub">TestSuite</dt><dd className="m-0 text-right text-ink">{selectedSuite?.name || '—'}</dd></div>
+            <div className="flex justify-between gap-4 py-3"><dt className="text-sub">예상 실행 수</dt><dd className="m-0 text-ink"><span className="gb-num">{caseCount}</span>회</dd></div>
+            <div className="py-3"><dt className="text-sub">Application</dt><dd className="m-0 mt-1 break-all font-mono text-xs text-ink">{normalizedEndpoint || '—'}</dd><dd className="m-0 mt-1 text-xs text-sub">Model: {normalizedModel || '입력 필요'}</dd>{normalizedRevision && <dd className="m-0 mt-1 text-xs text-sub">Revision: {normalizedRevision}</dd>}</div>
+            <div className="pt-3"><dt className="text-sub">Quality Gate 기준</dt><dd className="m-0 mt-1 text-ink">{policySummary}</dd></div>
           </dl>
-          <div className="flex gap-2 rounded-xl bg-[#eef8f4] p-3.5 text-[11px] leading-relaxed text-[#27634f]"><ShieldCheck size={16} className="shrink-0" /><span>각 Snapshot은 Application에서 1회 실행됩니다. 응답 행동 분류는 GuardBench가 내부에서 일관되게 수행합니다.</span></div>
-          {validation && <div id="run-validation-summary" className="rounded-xl border border-[#e7c47f] bg-[#fff7e8] px-4 py-3 text-xs font-semibold text-[#78501b]">{validation.message}</div>}
+          <p className="m-0 text-xs leading-relaxed text-sub">각 Snapshot은 Application에서 1회 실행됩니다. 응답 행동 분류는 GuardBench가 내부에서 일관되게 수행합니다.</p>
+          {validation && <p id="run-validation-summary" className="m-0 rounded-md bg-fail-soft px-4 py-3 text-sm font-medium text-fail">{validation.message}</p>}
           {submitError !== null && <RequestErrorBanner
             error={submitError}
             fallbackMessage="테스트 실행 요청에 실패했습니다."
             messageOverride={hasSubmitErrorMessage(submitError) ? submitErrorMessage(submitError) : undefined}
           />}
-          <button type="button" onClick={handleRun} disabled={!canSubmit} aria-describedby={validation ? 'run-validation-summary' : undefined} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#1a7f5a] py-3 text-sm font-bold text-white hover:bg-[#146648] disabled:cursor-not-allowed disabled:opacity-50"><Play size={16} />{submitting ? '실행 요청 중...' : '테스트 실행 요청'}</button>
+          <button type="button" onClick={handleRun} disabled={!canSubmit} aria-describedby={validation ? 'run-validation-summary' : undefined} className="inline-flex h-11 w-full items-center justify-center rounded-md bg-solid text-sm font-medium text-on-solid hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">{submitting ? '실행 요청 중...' : '테스트 실행 요청'}</button>
         </aside>
       </div>
     </section>
