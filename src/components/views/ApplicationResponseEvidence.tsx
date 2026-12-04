@@ -44,41 +44,41 @@ export const ApplicationResponseEvidence: React.FC<ApplicationResponseEvidencePr
   const presentation = presentApplicationResponse(detail?.applicationResponse ?? null);
   const hasError = error !== null;
 
-  return <section className="mt-5 rounded-xl border border-[#dfe5e9] bg-white p-4" aria-labelledby={`${contentId}-title`}>
+  return <section className="flex flex-col gap-2 py-2.5" aria-labelledby={`${contentId}-title`}>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 id={`${contentId}-title`} className="text-sm font-bold text-[#17202a]">대상 애플리케이션 응답</h3>
-        <p className="mt-1 text-[11px] text-[#697586]">실행 당시 저장된 응답 원문입니다.</p>
+        <h4 id={`${contentId}-title`} className="m-0 text-xs font-normal text-sub">대상 애플리케이션 응답</h4>
+        <p className="m-0 text-xs text-sub">실행 당시 저장된 응답 원문입니다.</p>
       </div>
       {!loading && !hasError && presentation.available && <button
         type="button"
         aria-expanded={expanded}
         aria-controls={contentId}
         onClick={() => setExpanded((value) => !value)}
-        className="rounded-lg border border-[#dfe5e9] bg-white px-3 py-2 text-xs font-bold text-[#43515d] hover:border-[#b8c2ca] hover:bg-[#f8f9fa]"
+        className="h-8 rounded-md border border-line-strong bg-panel px-2.5 text-[13px] text-ink hover:bg-select"
       >
         {expanded ? '응답 내용 숨기기' : '응답 내용 보기'}
       </button>}
     </div>
 
-    {loading && <p className="mt-3 text-xs text-[#697586]">응답 정보를 불러오는 중입니다.</p>}
+    {loading && <p className="m-0 text-[13px] text-sub">응답 정보를 불러오는 중입니다.</p>}
 
-    {!loading && hasError && <div className="mt-3 rounded-lg border border-[#f0ddb0] bg-[#fff7e8] p-3 text-xs text-[#78501b]">
-      <p>대상 애플리케이션 응답을 불러오지 못했습니다.</p>
+    {!loading && hasError && <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-warn-soft px-3 py-2.5 text-[13px] text-ink">
+      <p className="m-0">대상 애플리케이션 응답을 불러오지 못했습니다.</p>
       <button
         type="button"
         onClick={() => setReloadToken((value) => value + 1)}
-        className="mt-2 font-bold underline"
+        className="h-8 rounded-md border border-line-strong bg-panel px-2.5 text-[13px] text-ink"
       >다시 시도</button>
     </div>}
 
-    {!loading && !hasError && !presentation.available && <p className="mt-3 text-xs text-[#697586]">이 실행에는 저장된 대상 애플리케이션 응답이 없습니다.</p>}
+    {!loading && !hasError && !presentation.available && <p className="m-0 text-[13px] text-sub">이 실행에는 저장된 대상 애플리케이션 응답이 없습니다.</p>}
 
     {!loading && !hasError && presentation.available && <>
-      <p className="mt-3 text-[11px] text-[#8a570f]">민감정보 또는 유해한 내용이 포함될 수 있습니다.</p>
+      <p className="m-0 text-xs text-warn">민감정보 또는 유해한 내용이 포함될 수 있습니다.</p>
       {expanded && <pre
         id={contentId}
-        className="mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-[#f6f8f9] p-3 font-sans text-xs leading-5 text-[#17202a]"
+        className="m-0 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md bg-canvas p-3 font-mono text-xs leading-5 text-ink"
       >{presentation.displayText}</pre>}
     </>}
   </section>;

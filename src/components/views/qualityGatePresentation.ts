@@ -1,4 +1,5 @@
 import type { QualityGateMetricsRes, QualityGateStatus } from '../../services/testRunService';
+import type { StatusShape, StatusTone } from '../common/StatusMark';
 
 export const QUALITY_GATE_METRIC_PRESENTATION = {
   assertion: {
@@ -15,44 +16,40 @@ export type QualityGatePresentationStatus = QualityGateStatus | 'NOT_EVALUATED_B
 
 interface QualityGateStatusPresentation {
   title: string;
-  cardClassName: string;
-  badgeClassName: string;
-  titleClassName: string;
+  /** 제목 앞 표식과 제목 색. 실패만 상태 색으로 강조한다. */
+  shape: StatusShape;
+  tone: StatusTone;
+  emphasize: boolean;
   missingMetricsDescription: string;
 }
-
-export const QUALITY_GATE_DECISION_PRESENTATION = {
-  PASS: { badgeClassName: 'bg-[#d9f2e5] text-[#146c4c]' },
-  FAIL: { badgeClassName: 'bg-[#f9d9d6] text-[#a8322d]' },
-} as const satisfies Record<Extract<QualityGateStatus, 'PASS' | 'FAIL'>, { badgeClassName: string }>;
 
 export const QUALITY_GATE_STATUS_PRESENTATION = {
   PASS: {
     title: 'Quality Gate 통과',
-    cardClassName: 'border-[#cfe9dc] bg-[#f1faf6]',
-    badgeClassName: QUALITY_GATE_DECISION_PRESENTATION.PASS.badgeClassName,
-    titleClassName: 'text-[#146c4c]',
+    shape: 'dot',
+    tone: 'pass',
+    emphasize: false,
     missingMetricsDescription: 'Quality Gate 지표가 제공되지 않았습니다.',
   },
   FAIL: {
     title: 'Quality Gate 실패',
-    cardClassName: 'border-[#f4c7c3] bg-[#fff0ef]',
-    badgeClassName: QUALITY_GATE_DECISION_PRESENTATION.FAIL.badgeClassName,
-    titleClassName: 'text-[#a8322d]',
+    shape: 'square',
+    tone: 'fail',
+    emphasize: true,
     missingMetricsDescription: 'Quality Gate 지표가 제공되지 않았습니다.',
   },
   NOT_EVALUATED: {
     title: 'Quality Gate 평가 불가',
-    cardClassName: 'border-[#dfe5e9] bg-[#f6f8f9]',
-    badgeClassName: 'bg-[#e7ebee] text-[#586473]',
-    titleClassName: 'text-[#43515d]',
+    shape: 'square-outline',
+    tone: 'neutral',
+    emphasize: false,
     missingMetricsDescription: '기대 일치 여부를 판정할 수 있는 결과가 없어 Quality Gate 지표를 계산하지 않았습니다.',
   },
   NOT_EVALUATED_BEFORE_FINISH: {
     title: 'Quality Gate 평가 전',
-    cardClassName: 'border-[#dfe5e9] bg-[#f6f8f9]',
-    badgeClassName: 'bg-[#e7ebee] text-[#586473]',
-    titleClassName: 'text-[#43515d]',
+    shape: 'ring-dashed',
+    tone: 'neutral',
+    emphasize: false,
     missingMetricsDescription: '실행 종료 후 Quality Gate 지표가 결정됩니다.',
   },
 } as const satisfies Record<QualityGatePresentationStatus, QualityGateStatusPresentation>;

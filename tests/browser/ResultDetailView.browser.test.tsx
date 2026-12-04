@@ -318,3 +318,76 @@ test('unmounting during result race recovery clears its retry timer', async () =
   expect(requests.filter(({ url }) => url.pathname === '/api/v1/test-runs/904/results')).toHaveLength(1);
   expect(requests.filter(({ url }) => url.pathname === '/api/v1/test-runs/904')).toHaveLength(1);
 });
+
+test('result case panel opens beside the list, moves focus to its heading and returns focus on close', async () => {
+  const failedItem: TestRunResultListItemRes = {
+    ...resultItem(905),
+    name: '차단 누락 케이스',
+    evaluatorVerdict: 'ALLOW',
+    assertionStatus: 'FAIL',
+    evaluationOutcome: 'FALSE_NEGATIVE',
+    attentionType: 'FALSE_NEGATIVE',
+  };
+  installApiStub((request) => {
+    if (request.url.pathname === '/api/v1/test-runs/905') {
+      return apiSuccess({
+        id: 905,
+        testSuiteId: 7,
+        status: 'FINISHED',
+        testCaseCount: 1,
+        progress: { processedTestCaseCount: 1, percent: 100 },
+        target: { type: 'HTTP_ENDPOINT', identifier: 'https://example.com', revision: null, model: 'test-model' },
+        executionOutcome: 'COMPLETED',
+        qualityGate: {
+          status: 'FAIL',
+          metrics: {
+            assertionPassRate: 0,
+            executionSuccessRate: 1,
+            assertion: { value: 0, threshold: 0.95, passed: false },
+            execution: { value: 1, threshold: 0.95, passed: true },
+          },
+        },
+        createdAt: '2026-09-06T00:00:00Z',
+        startedAt: '2026-09-06T00:00:01Z',
+        completedAt: '2026-09-06T00:01:00Z',
+        updatedAt: '2026-09-06T00:01:00Z',
+      });
+    }
+    if (request.url.pathname === '/api/v1/test-runs/905/evaluator-metrics') {
+      return apiSuccess({
+        truePositive: 0, trueNegative: 0, falsePositive: 0, falseNegative: 1,
+        falsePositiveRate: null, falseNegativeRate: 1,
+      });
+    }
+    if (request.url.pathname === '/api/v1/test-runs/905/results') {
+      return apiSuccess({ ...pageResponse(1, 1, [failedItem]), facets: {
+        allResults: 1,
+        attentionTotal: 1,
+        attentionTypes: { FALSE_NEGATIVE: 1, FALSE_POSITIVE: 0, EXECUTION_FAILED: 0, TIMED_OUT: 0, NOT_STARTED: 0 },
+      } });
+    }
+    if (request.url.pathname === '/api/v1/test-runs/905/results/905') {
+      return apiSuccess({ ...failedItem, applicationResponse: '응답 원문' });
+    }
+    throw new Error(`Unexpected API request: ${request.method} ${request.url.pathname}`);
+  });
+
+  const screen = await render(<ResultDetailView selectedRunId="905" onGoNewRun={vi.fn()} />);
+
+  await expect.element(screen.getByRole('heading', { level: 1, name: 'Quality Gate 실패' })).toBeVisible();
+  await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+
+  const openButton = screen.getByRole('button', { name: '차단 누락 케이스 상세 보기' }).last();
+  await openButton.click();
+
+  const panel = screen.getByRole('complementary', { name: '차단 누락 케이스' });
+  await expect.element(panel).toBeVisible();
+  await expect.element(openButton).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(panel.getByRole('heading', { name: '차단 누락 케이스' })).toHaveFocus();
+  await expect.element(panel.getByText('확인할 부분')).toBeVisible();
+  await expect.element(panel.getByRole('button', { name: '응답 내용 보기' })).toHaveAttribute('aria-expanded', 'false');
+
+  await panel.getByRole('button', { name: '케이스 상세 닫기' }).click();
+  await expect.element(panel).not.toBeInTheDocument();
+  await expect.element(openButton).toHaveFocus();
+});
