@@ -2,8 +2,8 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-09-26
-> Scope: GitHub Issue #8
+> Last reviewed: 2026-12-04
+> Scope: GitHub Issues #8, #31
 > Inventory baseline: `15fad2d` (`main`, PR #7 merged)
 
 이 문서는 현재 source를 검토해 정한 Frontend의 책임 경계, 의존 규칙, naming 기준과 후속 리팩터링 대상을 기록한다. API 계약은 Backend OpenAPI가 소유한다. 이 규칙은 화면 동작이나 API 계약을 변경하지 않으며, 대형 파일을 기계적으로 나누라는 요구도 아니다.
@@ -66,24 +66,24 @@ View는 Hook, Service, Common component와 presentation helper를 사용할 수 
 | --- | --- |
 | App과 스타일 | `src/main.tsx` React 진입점; `src/App.tsx` route·shell·toast 조합; `src/App.css`, `src/index.css` 전역 스타일 |
 | Assets | `src/assets/hero.png`, `src/assets/react.svg`, `src/assets/vite.svg` 정적 파일 |
-| Common UI (`src/components/common/`) | `ActionValue.tsx` action 값 표시; `BulkTestCaseCreatePanel.tsx` 일괄 입력 UI; `CreateSuiteModal.tsx` Suite 정보·생성 요청; `InitialTestCasesEditor.tsx` 초기 TestCase 편집·검증·미리보기; `RequestErrorBanner.tsx` 요청 오류 표현; `RunProgressStepper.tsx` 진행 표현; `StatCard.tsx` 통계 표시; `StatusPill.tsx` 상태 표시; `SuiteDetailModal.tsx` case mutation·bulk UI (`useSuiteTestCases`에 collection 조회 위임); `SuiteDeleteConfirmationDialog.tsx` suite 삭제 확인·실패·retry 흐름 |
-| Common helper (`src/components/common/`) | `actionPresentation.ts` action label/tone; `statusLabels.ts` 진행 status label; `suiteDetailPagination.ts` TestCase page item 계산; `testCaseEditState.ts` case edit draft·API field mapping·validation·transition |
-| Layout (`src/components/layout/`) | `Sidebar.tsx` navigation 및 mobile menu interaction; `Topbar.tsx` 상단 셸 표시 |
-| Views (`src/components/views/`) | `DashboardView.tsx` 요약 조회·집계·표현; `NewRunView.tsx` suite 선택, target/policy form과 Run 접수; `RunsView.tsx` Run collection 조회·filter; `SuitesView.tsx` suite collection 조회 및 modal 연결 |
-| Result / evaluation views (`src/components/views/`) | `ResultDetailView.tsx` Run progress 연결, filter·pagination 및 결과 상세 표시; `QualityGateEvidence.tsx` Gate 근거 표현; `QualityGateMetricsChart.tsx` metric chart; `ApplicationResponseEvidence.tsx` 선택 결과 근거 조회 및 접기 |
+| Common UI (`src/components/common/`) | `ActionValue.tsx` action 값 표시; `BulkTestCaseCreatePanel.tsx` 일괄 입력 UI; `CreateSuiteModal.tsx` Suite 정보·생성 요청; `InitialTestCasesEditor.tsx` 초기 TestCase 편집·검증·미리보기; `RequestErrorBanner.tsx` 요청 오류 표현; `RunProgressStepper.tsx` 진행 표현; `StatCard.tsx` 통계 표시; `StatusMark.tsx` 모양 표식과 상태 낱말; `StatusPill.tsx` 상태 표시; `SuiteDetailPanel.tsx` Suite 옆 패널의 case mutation·bulk UI (`useSuiteTestCases`에 collection 조회 위임); `SuiteDeleteConfirmationDialog.tsx` suite 삭제 확인·실패·retry 흐름 |
+| Common helper (`src/components/common/`) | `actionPresentation.ts` action label/tone; `dateTime.ts` 화면 시각 형식; `statusPresentation.ts` Run 목록 lifecycle·outcome·Gate 표식 선택; `statusLabels.ts` 진행 status label; `suiteDetailPagination.ts` TestCase page item 계산; `testCaseEditState.ts` case edit draft·API field mapping·validation·transition |
+| Layout (`src/components/layout/`) | `AppHeader.tsx` 상단 header, 주 메뉴, 테마 toggle과 새 실행 action |
+| Views (`src/components/views/`) | `DashboardView.tsx` 요약 조회·집계·표현; `NewRunView.tsx` suite 선택, target/policy form과 Run 접수; `RunsView.tsx` Run collection 조회·filter; `SuitesView.tsx` suite collection 조회, 선택과 옆 패널 연결 |
+| Result / evaluation views (`src/components/views/`) | `ResultDetailView.tsx` Run progress 연결, filter·pagination 및 결과 상세 표시; `QualityGateEvidence.tsx` Gate 제목 문장과 기준 막대 표현; `ApplicationResponseEvidence.tsx` 선택 결과 근거 조회 및 접기 |
 | Regression views (`src/components/views/`) | `RegressionComparisonSection.tsx` summary·분포·filter·비교 table 표시; `RegressionDetailView.tsx` 상세 비교 화면; `RegressionSummaryEntry.tsx` 요약 진입점 |
 | View pure helpers (`src/components/views/`) | `applicationResponsePresentation.ts` response 출처 표시; `evaluationOutcomePresentation.ts` outcome label/tone; `newRunForm.ts` form parse·request mapping; `qualityGatePresentation.ts` server metric presentation; `regressionSummary.ts` summary·distribution mapping; `resultFilterPresentation.ts` filter state·empty/count presentation; `resultInspectionPresentation.ts` 결과별 확인 안내; `resultPaginationPresentation.ts` 결과 pagination item 계산 |
 | Config와 contract | `config/layers.ts` portal layer class; `config/runtimeConfig.ts` runtime mode/base URL; `contracts/openapiNullability.contract.ts` compile-time nullable contract |
-| Hooks와 state helpers (`src/hooks/`) | `useDialogFocus.ts` dialog focus lifecycle; `useLiveRunProgress.ts` Run progress polling; `useRegressionComparison.ts` Regression 후보·summary·detail 요청과 retry orchestration; `regressionComparisonState.ts` Regression query identity 검증과 불변 state transition; `useResultDetailQueries.ts` Run 결과·Evaluator 조회, identity·race recovery; `useSuiteTestCases.ts` suite별 TestCase page 조회·갱신 |
+| Hooks와 state helpers (`src/hooks/`) | `useDialogFocus.ts` dialog focus lifecycle; `useTheme.ts` 테마 선택·저장; `useLiveRunProgress.ts` Run progress polling; `useRegressionComparison.ts` Regression 후보·summary·detail 요청과 retry orchestration; `regressionComparisonState.ts` Regression query identity 검증과 불변 state transition; `useResultDetailQueries.ts` Run 결과·Evaluator 조회, identity·race recovery; `useSuiteTestCases.ts` suite별 TestCase page 조회·갱신 |
 | Routing | `routing/routes.ts` route parse·serialize 및 Run identity |
 | Services (`src/services/`) | `apiClient.ts` fetch·envelope·공개 오류 경계; `testSuiteService.ts`, `testCaseService.ts`, `testRunService.ts`, `regressionService.ts` endpoint DTO와 요청 함수 |
 | Types와 Utils | `types/index.ts` 공유 frontend type; `utils/testCaseBulkImport.ts` JSON/CSV 순수 import parser와 payload 변환 |
 
 ### 우선 검토 결과
 
-- `SuiteDetailModal.tsx`(현재 760줄)는 case 추가·수정과 bulk UI를 조율한다. 목록 조회/pagination state는 `useSuiteTestCases`, suite 삭제 확인·요청·focus lifecycle은 `SuiteDeleteConfirmationDialog`로 분리했다. 남은 변경은 form state와 focus/error lifecycle을 기준으로 선정한다.
+- `SuiteDetailPanel.tsx`(현재 760줄, #31에서 `SuiteDetailModal.tsx`를 옆 패널로 바꿈)는 case 추가·수정과 bulk UI를 조율한다. 목록 조회/pagination state는 `useSuiteTestCases`, suite 삭제 확인·요청·focus lifecycle은 `SuiteDeleteConfirmationDialog`로 분리했다. 남은 변경은 form state와 focus/error lifecycle을 기준으로 선정한다.
 - `CreateSuiteModal.tsx`는 Suite 이름·설명, 최종 payload 검증과 생성 요청을 소유한다. 선택 초기 TestCase의 단건·JSON/CSV 입력, 검증, 파일 처리와 preview state는 `InitialTestCasesEditor.tsx`가 소유하며 bulk parser는 `utils/testCaseBulkImport.ts`의 pure logic을 사용한다.
-- `ResultDetailView.tsx`는 progress polling 연결, filter·pagination interaction과 상세 dialog를 소유한다. 결과·Evaluator 조회, request identity, stale 응답 차단, 마지막 page 복구와 결과 준비 race 재확인은 `useResultDetailQueries`가 소유한다.
+- `ResultDetailView.tsx`는 progress polling 연결, filter·pagination interaction과 Snapshot 결과 패널을 소유한다. 결과·Evaluator 조회, request identity, stale 응답 차단, 마지막 page 복구와 결과 준비 race 재확인은 `useResultDetailQueries`가 소유한다.
 - `useRegressionComparison.ts`는 candidate, summary, detail 요청과 자동 재시도를 조율한다. query 응답 반영, 선택·refresh 전이와 request identity guard는 `regressionComparisonState.ts`의 순수 transition으로 두며 Run·후보 변경 시 지연 응답을 반영하지 않는다. 재시도 횟수·간격, 선택 보존, 화면 왕복 cache는 승인된 동작을 유지한다.
 - 서비스별 API DTO와 pure presentation helper가 이미 존재한다. API DTO 구조가 UI에 우연히 맞는다는 이유만으로 layer를 합치지 않는다.
 - 코드베이스에 Node pure logic/contract test와 Chromium component test가 있다. 분리한 계산은 Node test로, 실제 DOM interaction·focus·접근성은 browser test로 검증한다.

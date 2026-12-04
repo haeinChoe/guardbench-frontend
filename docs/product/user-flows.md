@@ -2,9 +2,9 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-09-25
+> Last reviewed: 2026-12-04
 > Canonical source: GitHub repository (`src/App.tsx`, `src/routing/`, views and hooks)
-> Scope: GitHub Issues #33, #62, #72, #86
+> Scope: GitHub Issues #33, #62, #72, #86, #31
 > Canonical API: [`../api/openapi.yaml`](../api/openapi.yaml) (`APPROVED`)
 > Screen specification: [`screen-spec.md`](screen-spec.md)
 > API consumption contract: [`../contracts/api-integration.md`](../contracts/api-integration.md)
@@ -248,7 +248,7 @@ flowchart TD
 - `정상 차단 (TP) / 정상 허용 (TN) / 과차단 (FP) / 차단 누락 (FN)` 판정 유형
 - 대상 애플리케이션 또는 판정 처리의 실패 단계와 안전한 오류
 
-결과 목록에는 Application Response가 포함되지 않는다. 사용자가 Snapshot 상세 dialog를 열면 전용 결과 상세 API를 호출해 `applicationResponse`를 가져온다. 값이 `null`이면 저장된 응답이 없다고 표시하고, 문자열이 있으면 기본 접힘 상태에서 사용자가 `응답 내용 보기`를 선택해 원문을 펼치거나 다시 숨길 수 있다.
+결과 목록에는 Application Response가 포함되지 않는다. 사용자가 결과 목록 행의 `보기`로 Snapshot 결과 패널을 열면 전용 결과 상세 API를 호출해 `applicationResponse`를 가져온다. 값이 `null`이면 저장된 응답이 없다고 표시하고, 문자열이 있으면 기본 접힘 상태에서 사용자가 `응답 내용 보기`를 선택해 원문을 펼치거나 다시 숨길 수 있다.
 
 ### 6.3 결과 해석
 
@@ -359,7 +359,7 @@ Regression Detail은 Result Detail의 drill-down 화면이다. 현재 앱은 loc
 | 사용자 목표 | 화면/source owner | 현재 구현 |
 | --- | --- | --- |
 | Suite 조회·생성 | `SuitesView`, `CreateSuiteModal` | API 조회·생성, loading/empty/error 구분 |
-| Suite 및 TestCase 관리 | `SuiteDetailModal`, `BulkTestCaseCreatePanel` | 단건 생성/수정/삭제, paginated 조회, bulk JSON/CSV 등록 |
+| Suite 및 TestCase 관리 | `SuiteDetailPanel`, `BulkTestCaseCreatePanel` | 단건 생성/수정/삭제, paginated 조회, bulk JSON/CSV 등록 |
 | TestRun 생성 | `NewRunView`, `testRunService` | 단일 Application Target과 선택 Quality Gate 기준으로 접수 |
 | Run 이력 | `RunsView` | 목록 조회, ID/Suite ID 검색, lifecycle filter |
 | Run 결과·Gate | `ResultDetailView`, `useLiveRunProgress` | 상세 polling, paginated/filter 결과, 서버 Quality Gate evidence |

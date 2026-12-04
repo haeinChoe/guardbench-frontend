@@ -2,9 +2,9 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-09-25
+> Last reviewed: 2026-12-04
 > Canonical source: GitHub repository (`src/components/`, `src/hooks/`, `tests/browser/`)
-> Scope: GitHub Issues #35, #62, #86
+> Scope: GitHub Issues #35, #62, #86, #31
 > Canonical API: [`../api/openapi.yaml`](../api/openapi.yaml) (`APPROVED`)
 > Product flows: [`../product/screen-spec.md`](../product/screen-spec.md), [`../product/user-flows.md`](../product/user-flows.md)
 > API consumption contract: [`../contracts/api-integration.md`](../contracts/api-integration.md)
@@ -29,10 +29,21 @@
 | loading | 주요 목록·Dashboard에서 최초 loading과 data 유지 중 갱신을 구분 | 화면별 skeleton 형태는 미통일 |
 | empty | 실제 API empty와 filter empty 전용 표현 | CTA와 mobile 표현 보완 가능 |
 | error | 지속 banner, code, field error, stale, retry | endpoint별 사용자 행동 문구 보완 가능 |
-| status | lifecycle, outcome, Gate, assertion 축별 pill과 text | 공통 label 확장 시 중복 방지 필요 |
+| status | lifecycle, outcome, Gate, assertion 축별 모양 표식과 text | 공통 label 확장 시 중복 방지 필요 |
 | form | Application Target field, label, required marker, client/server validation | 접근 가능한 error summary 보완 가능 |
-| modal | 공통 focus trap, Escape, trigger 복귀와 layer 정책 | native widget과 입력 손실 정책 지속 검증 |
+| modal | Suite 생성과 삭제 확인에 공통 focus trap, Escape, trigger 복귀와 layer 정책 | native widget과 입력 손실 정책 지속 검증 |
+| 옆 패널 | Suite TestCase 관리, 실행 이력 요약, Snapshot 결과 상세를 목록 옆 비모달 영역으로 표시 | 좁은 화면에서는 목록 아래로 이어 붙음 |
 | demo mode | 상단 banner | 현재 별도 fixture data source는 제공하지 않음 |
+
+### 2.1 시각 체계 (`Current behavior`)
+
+- 색은 `src/index.css`의 `--gb-*` CSS 변수로만 정의한다. Tailwind utility는 `@theme inline`으로 연결한 이름(`bg-canvas`, `bg-panel`, `text-ink`, `text-sub`, `border-line`, `border-line-strong`, `text-accent`, `text-fail`, `bg-fail-soft`, `text-pass`, `text-warn`, `bg-warn-soft`, `bg-select`, `bg-track`, `bg-solid`, `text-on-solid`, `text-off`, `bg-scrim`)을 쓰고 component에 hex 값을 쓰지 않는다.
+- 밝은 테마와 어두운 테마는 같은 변수 이름에 `:root`와 `:root[data-theme="dark"]` 값을 둔다. 두 테마 모두 본문 글자와 상태 글자는 배경 대비 4.5:1 이상을 유지한다.
+- 테마는 header의 `다크 모드` toggle button(`aria-pressed`)로 바꾼다. 선택은 `localStorage`의 `guardbench.theme`에 저장하고, 저장된 값이 없으면 OS `prefers-color-scheme`를 따른다. `index.html`의 초기 script가 첫 paint 전에 `data-theme`을 정해 깜빡임을 막는다.
+- 글꼴은 본문 IBM Plex Sans KR, 숫자·ID·code는 IBM Plex Mono(`.gb-num`, `font-mono`)를 쓴다.
+- 상태 색은 확인이 필요한 결과(실패, 차단 누락, 실행 오류)만 강조한다. 통과와 정상 결과는 본문색 글자에 상태 표식만 붙인다.
+- 상태는 색과 함께 모양으로 구분한다. 채운 사각형은 나쁜 결과, 빈 사각형은 주의(부분 완료, 평가 불가, 과차단), 채운 점은 기대대로 된 결과, 고리는 진행 중 또는 정상 허용, 점선 고리는 아직 정해지지 않은 상태(대기, 평가 전)다. 표식 옆에는 항상 상태 낱말을 둔다(`StatusMark`, `src/components/common/statusPresentation.ts`).
+- 화면 셸은 상단 header 하나다. 주 메뉴는 `aria-label="주 메뉴"`의 `nav` 안 link이며 현재 화면에 `aria-current="page"`를 둔다. Sidebar와 Topbar는 없다.
 
 현재 UI는 필수 Application model, 최신 TestRun 생성·결과 DTO와 확정 Quality Gate metrics를 사용한다.
 Regression summary와 전용 비교 화면은 현재 구현되어 있으며 backend가 반환한 비교 결과를 표시한다.
@@ -144,7 +155,7 @@ Idempotency-Key는 사용자 입력 field가 아니다. 재전송 정책이 확�
 - destructive action은 label, 시각 표현과 필요 시 확인 절차로 구분한다.
 - click target 크기와 간격은 touch 사용을 고려한다.
 
-공통 touch-target token과 button component 체계는 구현되어 있지 않다.
+공통 touch-target 크기 변수와 button component 체계는 구현되어 있지 않다. 현재 주요 button은 높이 32~44px로 화면별로 지정한다.
 
 ## 8. Toast와 지속 feedback
 
@@ -177,7 +188,17 @@ toast는 현재 App에서 단일 message를 표시하고 2.8초 후 숨긴다. q
 
 filter/page는 URL에 보존되지 않는다. 공통 mobile table pattern은 구현되어 있지 않다.
 
-## 10. Dialog, modal과 drawer
+## 10. Dialog, modal, drawer와 옆 패널
+
+옆 패널(비모달)은 목록에서 고른 항목을 같은 화면 안에 보여 준다.
+
+- 패널은 `section` 또는 `aside` landmark이며 패널 제목으로 accessible name을 준다.
+- 목록의 선택 button은 `aria-pressed`로 선택 상태를 알린다. focus trap과 배경 비활성화는 하지 않는다.
+- Snapshot 결과 패널은 열릴 때 패널 제목으로 focus를 옮기고, 닫기 button 또는 Escape로 닫으면 패널을 연 button으로 돌려준다. Suite 패널과 실행 이력 요약 패널은 열릴 때 focus를 옮기지 않는다.
+- Suite 패널에 저장하지 않은 입력이 있으면 다른 Suite를 고르거나 패널을 닫기 전에 확인한다. 저장 요청 중에는 다른 Suite로 바꾸지 않는다.
+
+아래 규칙은 modal dialog(Suite 생성, Suite 삭제 확인)에 적용한다.
+
 
 - 열린 surface에 `role="dialog"`, accessible name과 modal 의미를 제공한다.
 - 열릴 때 의미 있는 첫 요소로 focus를 이동하고 닫힐 때 trigger로 돌려준다.
@@ -188,14 +209,14 @@ filter/page는 URL에 보존되지 않는다. 공통 mobile table pattern은 구
 - backdrop click만 유일한 닫기 방식으로 사용하지 않는다. 입력 form Dialog는 backdrop click으로 닫지 않고, 읽기 전용 상세 Dialog는 Escape와 닫기 button을 함께 제공할 때만 backdrop 닫기를 허용한다.
 - modal 내부 scroll과 배경 scroll을 구분한다.
 - 오류 후 modal을 닫지 않고 입력과 오류를 유지한다.
-- layer 순서는 공통 token을 사용하며 현재 Topbar·mobile backdrop `z-40` < Sidebar `z-50` < Dialog `z-[60]` < toast `z-[70]` 순으로 둔다.
+- layer 순서는 `src/config/layers.ts`를 사용하며 현재 Dialog `z-[60]` < toast `z-[70]` 순으로 둔다. Dialog는 `document.body`로 portal해 화면 animation의 transform 영향을 받지 않는다.
 
-Snapshot 상세 dialog는 목록 결과 외에 `ApplicationResponseEvidence`를 표시한다. 이 component는 개별 결과 상세 API를 on-demand 호출하며 provider 원문이나 내부 예외 메시지를 Application Response로 취급하지 않는다.
+Snapshot 결과 패널은 목록 결과 외에 `ApplicationResponseEvidence`를 표시한다. 이 component는 개별 결과 상세 API를 on-demand 호출하며 provider 원문이나 내부 예외 메시지를 Application Response로 취급하지 않는다.
 
 ## 11. Keyboard, focus와 page structure
 
 - page마다 하나의 명확한 `h1`을 두고 heading 순서를 유지한다.
-- Sidebar와 main content 사이의 focus 이동을 고려한다.
+- header 주 메뉴와 main content 사이의 focus 이동을 고려한다.
 - 모든 action은 keyboard로 실행할 수 있어야 한다.
 - row 선택을 click handler가 있는 `tr`에만 의존하지 않고 button/link를 제공한다.
 - loading 완료, 오류 발생과 modal open/close 후 focus를 예측 가능한 위치에 둔다.
@@ -291,7 +312,7 @@ Regression 전용 화면은 구현되어 있으며 비교 가능한 Run 선택�
 
 ## 16. Application Response disclosure
 
-현재 `ApplicationResponseEvidence`는 Snapshot 상세 dialog에서 결과 상세 API를 호출해 Application Response를 별도로 가져온다. 결과 목록에는 이 값이 포함되지 않는다.
+현재 `ApplicationResponseEvidence`는 Snapshot 결과 패널에서 결과 상세 API를 호출해 Application Response를 별도로 가져온다. 결과 목록에는 이 값이 포함되지 않는다.
 
 - API 조회 중에는 loading 문구를 표시한다.
 - `applicationResponse: null`이면 “이 실행에는 저장된 대상 애플리케이션 응답이 없습니다.”를 표시한다.
@@ -308,14 +329,15 @@ provider 원문, stack trace와 내부 예외 메시지는 Application Response�
 
 | 상태 | component 역할 | 소유 | 소유하지 않음 |
 | --- | --- | --- | --- |
-| `Current behavior` | StatusPill | 축별 label, icon과 시각 표현 | 서로 다른 상태 축의 의미 병합 |
+| `Current behavior` | StatusPill / StatusMark | 축별 label과 모양 표식 | 서로 다른 상태 축의 의미 병합 |
 | `Current behavior` | RequestErrorBanner | 지속 오류, code, stale와 retry | endpoint business decision |
 | `Current behavior` | StatCard | metric label, 값과 보조 설명 | metric 계산과 API 의미 추정 |
 | 구현 확인 | form controls | label, help, error와 control 연결 | OpenAPI 외 validation 규칙 |
 | 구현 확인 | view pagination controls | page 이동과 server metadata 표현 | server collection 재계산 |
 | `Current behavior` | Dialog hook + layer config | focus, dismiss, 중첩 surface와 layer 순서 | 특정 endpoint 호출 |
+| `Current behavior` | AppHeader + useTheme | 주 메뉴, 테마 선택과 저장 | 화면별 data 조회 |
 
-공통 component는 endpoint와 test stub을 직접 알지 않는다. 공통 FormField/Pagination component, 전체 design token 체계는 구현되어 있지 않으며 도입 시 별도 제안으로 승인한다.
+공통 component는 endpoint와 test stub을 직접 알지 않는다. 색 변수(§2.1)는 구현되어 있다. 공통 FormField/Pagination component와 간격·크기 변수 체계는 구현되어 있지 않으며 도입 시 별도 제안으로 승인한다.
 
 ## 18. 접근성 검증 전략
 
@@ -334,7 +356,7 @@ provider 원문, stack trace와 내부 예외 메시지는 Application Response�
 다음은 현재 계약이 아니라 후속 Issue에서 범위를 정해야 할 후보이다.
 
 - 동적 상태에 대한 screen reader announcement와 지원 matrix
-- 공통 touch target/design token 및 form/pagination component 체계
+- 공통 touch target·간격 변수 및 form/pagination component 체계
 - responsive table pattern과 route 변경 후 focus 정책
 - toast queue/live region 표준
 - screen reader를 포함한 접근성 검증 절차

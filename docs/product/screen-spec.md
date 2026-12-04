@@ -2,9 +2,9 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-09-25
+> Last reviewed: 2026-12-04
 > Canonical source: GitHub repository (`src/routing/`, `src/components/views/`)
-> Scope: GitHub Issues #33, #62, #72, #86
+> Scope: GitHub Issues #33, #62, #72, #86, #31
 > Canonical API: [`../api/openapi.yaml`](../api/openapi.yaml) (`APPROVED`)
 > API consumption contract: [`../contracts/api-integration.md`](../contracts/api-integration.md)
 
@@ -27,12 +27,14 @@
 
 | 화면 | View | 현재 진입 방식 | 화면 역할 |
 | --- | --- | --- | --- |
-| 대시보드 | `DashboardView` | Sidebar / logo | TestSuite·TestRun 목록 응답을 이용한 현재 요약 |
-| 테스트 스위트 | `SuitesView` | Sidebar | Suite와 TestCase 관리 |
-| 새 테스트 실행 | `NewRunView` | Sidebar / 다시 실행 | TestSuite + Application Target 제출 |
-| 실행 이력 | `RunsView` | Sidebar | Run lifecycle/outcome/Gate 조회와 상세 진입 |
+| 대시보드 | `DashboardView` | 주 메뉴 / logo | TestSuite·TestRun 목록 응답을 이용한 현재 요약 |
+| 테스트 스위트 | `SuitesView` | 주 메뉴 | Suite와 TestCase 관리 |
+| 새 테스트 실행 | `NewRunView` | header의 `새 테스트 실행` / 다시 실행 / Suite 패널의 `이 스위트로 실행` | TestSuite + Application Target 제출 |
+| 실행 이력 | `RunsView` | 주 메뉴 / 결과 상세의 `실행 이력` | Run lifecycle/outcome/Gate 조회와 상세 진입 |
 | 결과 상세 | `ResultDetailView` + `RegressionSummaryEntry` | Run 행 / 생성 완료 | 현재 Run 결과를 이해하고 Regression 상세로 진입 |
 | Regression 상세 | `RegressionDetailView` | Result Detail의 `회귀 상세 보기` | comparable Run 선택과 Regression 변화 상세 분석 |
+
+화면 셸은 상단 header 하나다. 왼쪽에 logo와 주 메뉴(대시보드, 테스트 스위트, 실행 이력, 결과 상세), 오른쪽에 테마 toggle과 `새 테스트 실행` button을 둔다. 좁은 화면에서는 주 메뉴가 header 아래 줄로 내려가고 넘치면 줄을 바꾼다. 별도 Sidebar와 mobile menu는 없다. (`Current behavior`)
 
 현재 `App`은 browser History API와 pathname 기반 route로 화면 및 선택 Run을 관리한다. 알려지지 않은 경로는 Dashboard로 해석한다. 유효하지 않은 Run ID는 전용 오류 화면으로 표시한다. (`Current behavior`)
 
@@ -62,6 +64,8 @@ GuardBench의 핵심 개념과 최근 활동 형태를 시각적으로 소개한
 ### 현재 동작 (`Current behavior`)
 
 - TestSuite와 TestRun 목록 API의 page metadata와 items로 통계, 최근 활동과 Quality Gate 분포를 표시한다.
+- 첫 줄은 목록 응답에서 `FINISHED`인 Run 수와 그중 서버 Quality Gate status가 `FAIL`인 Run 수를 문장으로 표시한다. 조회 범위의 수치이며 전체 기간 집계로 표현하지 않는다. Gate status를 metric 값으로 다시 판정하지 않는다.
+- 진행 중인 Run이 있으면 별도 줄에 서버 progress(처리한 TestCase 수)를 표시한다.
 - 대시보드 전용 집계 endpoint는 호출하지 않으며, 조회 범위 기반 수치를 전체 집계처럼 표현하지 않는다.
 - 최초 loading, 최초 오류, 성공 후 실제 empty와 이전 data를 유지한 갱신 오류를 구분한다.
 - 일부 card와 action은 다른 local view로 이동한다.
@@ -85,7 +89,10 @@ TestSuite 목록을 확인하고 Run에서 사용할 TestCase를 관리한다.
 - Suite 목록은 `GET /api/v1/test-suites`를 사용한다.
 - API 성공의 실제 빈 결과와 오류를 구분하며 silent mock fallback을 사용하지 않는다.
 - Suite 생성 modal은 `POST /api/v1/test-suites`를 사용하고 서버가 반환한 ID를 반영한다.
-- Suite 선택 시 TestCase 관리 modal에서 `GET /api/v1/test-suites/{suiteId}/test-cases`를 사용한다.
+- Suite 목록은 왼쪽 열의 선택 button(`aria-pressed`)이고, 고른 Suite의 TestCase 관리 패널(`SuiteDetailPanel`)이 오른쪽에 열린다. 처음 목록을 받으면 첫 Suite를 한 번 자동으로 연다. 사용자가 패널을 닫으면 다시 열지 않는다.
+- 패널에 저장하지 않은 입력이 있으면 다른 Suite를 고르기 전에 확인하고, 저장 요청 중에는 다른 Suite로 바꾸지 않는다.
+- 패널 header의 `이 스위트로 실행`은 새 테스트 실행 화면으로 이동한다.
+- Suite 선택 시 TestCase 관리 패널에서 `GET /api/v1/test-suites/{suiteId}/test-cases`를 사용한다.
 - TestCase 단건 생성은 POST, 수정은 PATCH, 삭제는 DELETE를 사용한다. mutation 실패를 성공으로 확정하지 않는다.
 - 기존 Suite의 일괄 등록은 `POST /api/v1/test-suites/{suiteId}/test-cases/bulk`를 사용하며 JSON·CSV 입력, 제출 전 미리보기와 행별 수정을 제공한다.
 - TestCase 단건 생성·삭제와 일괄 등록이 성공하면 Suite 카드 개수를 즉시 반영하고 Suite 목록을 재조회해 서버 수치로 재검증한다. 재조회 실패 시 반영된 데이터를 유지하며 오류와 재시도를 제공한다.
@@ -136,6 +143,7 @@ TestSuite
 - 기대 일치율과 실행 성공률의 최소 기준을 퍼센트로 입력받는다. 두 값을 모두 비우면 정책을 생략해 서버 기본 기준을 사용한다.
 - `testRunService`는 `testSuiteId`, 단일 `target`과 선택적인 `qualityGatePolicy`를 전송한다.
 - 동일 payload의 결과 불명 재시도에는 같은 Idempotency-Key를 유지한다.
+- form은 `테스트 범위`, `Application`, `Quality Gate 기준` fieldset으로 나누고, 오른쪽 `접수 전 확인` 영역에 고른 Suite, 예상 실행 수, 입력한 Application과 기준을 요약한 뒤 제출 button을 둔다. 좁은 화면에서는 요약이 form 아래로 내려간다.
 
 ### 현재 form 계약 (`Current behavior`)
 
@@ -177,7 +185,8 @@ TestRun의 진행 단계, 처리 결과와 Quality Gate를 독립적으로 확�
 - lifecycle status, execution outcome, Quality Gate status와 progress를 표시한다.
 - 목록 응답에 없는 실행 수를 `testCaseCount`에서 계산해 표시하지 않는다. `FINISHED` Run은 snapshot 수만, 진행 중 Run은 snapshot 수와 processed TestCase 수를 표시한다.
 - 각 행의 Run ID 칸에 Run 번호를 포함한 accessible name의 상세 보기 button을 두어 keyboard(Tab, Enter/Space)로 상세에 이동할 수 있다. pointer 사용자를 위한 행 click 이동도 유지한다.
-- 검색 input과 상태 select는 화면에 보이지 않는 label로 accessible name을 가진다.
+- 검색 input과 상태 select는 화면에 보이는 label로 accessible name을 가진다.
+- 행을 고르면 목록 오른쪽 요약 패널에 그 Run의 Quality Gate, progress, lifecycle, outcome과 시각을 표시하고 `Run #id 결과 상세 열기` button을 둔다. 요약 패널은 목록 응답 값만 쓴다.
 - API가 Run을 반환하지 않으면 “실행 이력이 없습니다.”를, 조회된 Run은 있으나 검색어·상태 filter 결과가 0건이면 “검색어나 상태 조건에 맞는 실행이 없습니다.”와 검색어·filter를 초기화하는 “조건 초기화” action을 표시한다.
 - 화면 filter는 제한적이며 OpenAPI의 전체 filter/sort/page와 연결되지 않았다.
 - 자동 갱신이나 진행 Run Polling은 목록에 연결되지 않았다.
@@ -206,12 +215,13 @@ TestRun의 진행 단계, 처리 결과와 Quality Gate를 독립적으로 확�
 - 단일 Application 실행, 관측된 동작, 기대 일치 여부와 판정 유형을 표시한다.
 - 결과 page metadata와 server filter를 사용하고 판정 집계는 evaluator-metrics에서 별도로 조회한다.
 - Quality Gate 상태와 확인 필요 건수를 첫 요약에서 의미 중심으로 표시하고, 확정된 두 metrics를 서버 값 그대로 유지한다.
-- 결과 목록은 판정 의미를 먼저 표시하고 기대 동작, 관측된 동작, 기대 일치 여부, 판정 유형은 상세 dialog에서 각각 제공한다.
+- 결과 목록은 판정 의미를 먼저 표시하고 기대 동작, 관측된 동작, 기대 일치 여부, 판정 유형은 목록 오른쪽 Snapshot 결과 패널에서 각각 제공한다. 행의 `보기` button(`aria-pressed`)으로 패널을 열면 패널 제목으로 focus가 이동하고, 닫기 button 또는 Escape로 닫으면 `보기` button으로 돌아간다. 좁은 화면에서는 패널이 목록 아래로 내려간다.
+- 첫 줄 제목은 서버 Quality Gate status를 그대로 쓰고, 아래 문장은 metric별 `passed` 값으로 기준 미달 항목을 먼저 적는다. 진행 중에는 제목이 lifecycle 단계(실행 대기 중, 실행 준비 중, 테스트 실행 중)를 표시한다.
 - TP/TN/FP/FN 집계는 기대 동작과 관측된 동작을 축으로 하는 2×2 매트릭스로 표시한다.
 - `RegressionSummaryEntry`가 선택된 historical Run과의 악화/개선/변화 없음/비교 불가 집계를 상단에 표시하고 `회귀 상세 보기` action을 제공한다.
 - Result Detail에서는 전체 Regression case table을 렌더링하지 않는다.
-- 다른 1차 화면으로 이동한 뒤 Sidebar의 결과 상세를 다시 선택하면 현재 세션에서 마지막으로 확인한 Run으로 복귀한다.
-- Application Response는 결과 목록 payload에 없으며 Snapshot 상세 dialog 안의 전용 detail component가 별도 상세 API로 조회한다. 원문은 기본 접힘 상태이고 사용자가 표시 action을 선택할 수 있다. legacy 한 Run 내부 Baseline/Candidate diff는 표시하지 않는다.
+- 다른 1차 화면으로 이동한 뒤 주 메뉴의 결과 상세를 다시 선택하면 현재 세션에서 마지막으로 확인한 Run으로 복귀한다.
+- Application Response는 결과 목록 payload에 없으며 Snapshot 결과 패널 안의 전용 detail component가 별도 상세 API로 조회한다. 원문은 기본 접힘 상태이고 사용자가 표시 action을 선택할 수 있다. legacy 한 Run 내부 Baseline/Candidate diff는 표시하지 않는다.
 
 ### 8.1 Run 요약 (`Current behavior`)
 
@@ -224,7 +234,7 @@ TestRun의 진행 단계, 처리 결과와 Quality Gate를 독립적으로 확�
 `qualityGate: null`은 아직 결정 전이고 `NOT_EVALUATED + metrics: null`은 종료됐지만 기대 일치 여부를 판정할 수 있는 결과가 없는 상태다. PASS/FAIL에서는 `assertion`을 **기대 일치율**로, `execution`을 **실행 성공률**로 표시한다. 각 항목은 backend가 보존한 현재 비율(`value`), 판정 당시 최소 기준(`threshold`), 기준 충족 여부(`passed`)를 함께 보여준다. FAIL이면 기준 미달 항목마다 사용자가 이해할 수 있는 실패 이유를 표시하며, 프론트에서 Gate status나 `passed`를 다시 계산하지 않는다.
 
 진행 중인 Run은 `QUEUED → PREPARING → RUNNING → FINISHED` 단계형 Stepper와 서버 progress를
-표시한다. FINISHED Run은 Quality Gate 요약을 먼저 표시한 뒤 compact 완료 상태로 축소한다. 실행
+표시한다. FINISHED Run은 Stepper를 표시하지 않고 Quality Gate 요약과 판정 근거를 표시한다. 실행
 lifecycle 완료는 Quality Gate PASS와 별개의 상태다.
 
 상단 요약은 서버 판정 지표와 전체 Snapshot 수를 사용해 서로 배타적인 네 수치를 표시한다.
@@ -248,11 +258,11 @@ lifecycle 완료는 Quality Gate PASS와 별개의 상태다.
 | 테스트 위험도 | CRITICAL, HIGH, MEDIUM, LOW |
 | 결과 | 정상 허용, 정상 차단, 과차단, 차단 누락 또는 판정 미완료와 판정 흐름 |
 | 처리 상태 | `SUCCEEDED`, `FAILED`, `TIMED_OUT`, `NOT_STARTED`의 사용자용 표현 |
-| 상세 | 입력, 기대 동작, 관측된 동작, 기대 일치 여부, 판정 유형, 안전한 오류 정보와 Application Response 상세 조회를 포함하는 dialog |
+| 상세 | 입력, 기대 동작, 관측된 동작, 기대 일치 여부, 판정 유형, 안전한 오류 정보와 Application Response 상세 조회를 포함하는 옆 패널 |
 
 - 실행 실패를 assertion FAIL로 바꾸지 않는다.
 - verdict가 없는 항목을 TP/TN/FP/FN으로 추정하지 않는다.
-- 결과 목록에는 Application Response가 없다. Snapshot 상세 dialog에서 상세 API를 별도로 호출해 `applicationResponse`를 조회하며 nullable 응답은 저장된 응답이 없는 상태로 표시한다. 응답이 존재하면 기본 접힘과 명시적인 보기/숨기기 action으로 원문을 표시한다.
+- 결과 목록에는 Application Response가 없다. Snapshot 결과 패널에서 상세 API를 별도로 호출해 `applicationResponse`를 조회하며 nullable 응답은 저장된 응답이 없는 상태로 표시한다. 응답이 존재하면 기본 접힘과 명시적인 보기/숨기기 action으로 원문을 표시한다.
 - provider 원문, stack trace나 내부 오류를 표시하지 않는다.
 - FINISHED 전 `TEST_RUN_NOT_FINISHED`는 빈 결과가 아니라 진행 상태 재확인으로 처리한다.
 
@@ -350,7 +360,8 @@ Regression Detail은 기존 `RegressionComparisonSection`과 `regressionService`
 - 한 case를 볼 때 Expected, Previous verdict, Current verdict, comparability와 change type을 같은 맥락에서 비교한다.
 - 현재 데이터만으로 표현할 수 있다면 `ALLOW → BLOCK`, `BLOCK → ALLOW`, `ALLOW → ALLOW`, `BLOCK → BLOCK` 같은 action transition을 보조 표현으로 사용할 수 있다. 이를 위해 신규 backend 집계 API를 요구하지 않는다.
 - Quality Gate와 Regression을 하나의 PASS/FAIL로 합치지 않는다.
-- Regression Detail은 Result Detail의 drill-down이므로 Sidebar에 별도 1차 메뉴를 추가하지 않아도 된다.
+- Regression Detail은 Result Detail의 drill-down이므로 주 메뉴에 별도 항목을 추가하지 않는다. 주 메뉴에서는 결과 상세가 현재 화면으로 표시된다.
+- 화면 첫 줄은 `Run #기준 대비 N건 악화`로 서버 summary의 악화 건수를 표시하고, 아래에 악화·개선·변화 없음·비교 불가 분포 막대와 범례를 둔다. 분포 막대는 서버 summary 값만 쓴다.
 
 ## 10. Polling
 
