@@ -38,13 +38,11 @@ export function RegressionSummaryEntry({ regression, onOpenDetail }: RegressionS
             )}
             {!loading && selectedCandidate && summary && (
               <p className="m-0">
-                Run <span className="gb-num">#{selectedCandidate.id}</span>와 비교하면{' '}
-                <span className={summary.regressedCount > 0 ? 'font-semibold text-fail' : ''}>
-                  <span className="gb-num">{summary.regressedCount}</span>건 악화
-                </span>
-                , <span className="gb-num">{summary.improvedCount}</span>건 개선
-                , <span className="gb-num">{summary.unchangedCount}</span>건 변화 없음
-                {summary.notComparableCount > 0 && <>, <span className="gb-num">{summary.notComparableCount}</span>건 비교 불가</>}
+                Run <span className="gb-num">#{selectedCandidate.id}</span> 대비{' '}
+                <span className={summary.regressedCount > 0 ? 'font-semibold text-fail' : ''}><span className="gb-num">{summary.regressedCount}</span>건 악화</span>
+                {', '}<span className="gb-num">{summary.improvedCount}</span>건 개선
+                {', '}<span className="gb-num">{summary.unchangedCount}</span>건 변화 없음
+                {summary.notComparableCount > 0 && <>{', '}<span className="gb-num">{summary.notComparableCount}</span>건 비교 불가</>}
                 {selectedAutomatically && <span className="text-xs text-sub"> · 기준 Run 자동 선택</span>}
               </p>
             )}

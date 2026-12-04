@@ -189,7 +189,7 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
           onSubmit={(event) => { event.preventDefault(); void handleRun(); }}
           className="flex flex-col"
         >
-          <fieldset className="m-0 flex flex-col gap-4 border-0 border-t border-line p-0 pb-8 pt-6">
+          <fieldset className="m-0 flex flex-col gap-4 border-0 p-0 pb-8 pt-6">
             <legend className="float-left mb-1 w-full p-0">
               <span className="gb-section-title block">테스트 범위</span>
               <span className="mt-1 block text-[13px] text-sub">활성 TestCase가 실행 시점에 Snapshot으로 고정됩니다.</span>
@@ -206,7 +206,7 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
             </div>
           </fieldset>
 
-          <fieldset className="m-0 flex flex-col gap-5 border-0 border-t border-line p-0 pb-8 pt-6">
+          <fieldset className="m-0 flex flex-col gap-5 border-0 p-0 pb-8 pt-6">
             <legend className="float-left mb-1 w-full p-0">
               <span className="gb-section-title block">Application</span>
               <span className="mt-1 block text-[13px] text-sub">OpenAI-compatible Chat Completions endpoint와 요청에 사용할 Model을 입력합니다.</span>
@@ -229,7 +229,7 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
             </div>
           </fieldset>
 
-          <fieldset className="m-0 flex flex-col gap-4 border-0 border-t border-line p-0 pt-6">
+          <fieldset className="m-0 flex flex-col gap-4 border-0 p-0 pt-6">
             <legend className="float-left mb-1 w-full p-0">
               <span className="gb-section-title block">Quality Gate 기준</span>
               <span className="mt-1 block text-[13px] text-sub">이번 Test Run을 통과시키기 위한 최소 비율입니다. 두 값을 모두 비워두면 서버 기본 기준을 사용합니다.</span>
@@ -237,11 +237,11 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <label htmlFor="run-assertion-threshold" className={labelClass}>기대 일치율 최소 기준 (%) <span className="text-sub">선택</span></label>
-                <input ref={assertionThresholdRef} id="run-assertion-threshold" type="number" inputMode="decimal" min={QUALITY_GATE_PERCENT_MIN} max={QUALITY_GATE_PERCENT_MAX} step="0.01" value={assertionThresholdPercent} onChange={(event) => { setAssertionThresholdPercent(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'assertionThreshold'} aria-describedby={validation?.field === 'assertionThreshold' ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'} placeholder="서버 기본값 95%" className={`${fieldClass} gb-num`} />
+                <input ref={assertionThresholdRef} id="run-assertion-threshold" type="number" inputMode="decimal" min={QUALITY_GATE_PERCENT_MIN} max={QUALITY_GATE_PERCENT_MAX} step="0.01" value={assertionThresholdPercent} onChange={(event) => { setAssertionThresholdPercent(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'assertionThreshold'} aria-describedby={validation?.field === 'assertionThreshold' ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'} placeholder="서버 기본값 95%" className={`${fieldClass} tabular-nums`} />
               </div>
               <div>
                 <label htmlFor="run-execution-threshold" className={labelClass}>실행 성공률 최소 기준 (%) <span className="text-sub">선택</span></label>
-                <input ref={executionThresholdRef} id="run-execution-threshold" type="number" inputMode="decimal" min={QUALITY_GATE_PERCENT_MIN} max={QUALITY_GATE_PERCENT_MAX} step="0.01" value={executionThresholdPercent} onChange={(event) => { setExecutionThresholdPercent(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'executionThreshold'} aria-describedby={validation?.field === 'executionThreshold' ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'} placeholder="서버 기본값 95%" className={`${fieldClass} gb-num`} />
+                <input ref={executionThresholdRef} id="run-execution-threshold" type="number" inputMode="decimal" min={QUALITY_GATE_PERCENT_MIN} max={QUALITY_GATE_PERCENT_MAX} step="0.01" value={executionThresholdPercent} onChange={(event) => { setExecutionThresholdPercent(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'executionThreshold'} aria-describedby={validation?.field === 'executionThreshold' ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'} placeholder="서버 기본값 95%" className={`${fieldClass} tabular-nums`} />
               </div>
             </div>
             <p id="quality-gate-policy-help" className="m-0 text-xs text-sub">직접 설정하려면 두 기준을 모두 입력해 주세요. 입력한 기준은 이 Run의 최종 판정 근거로 저장됩니다.</p>

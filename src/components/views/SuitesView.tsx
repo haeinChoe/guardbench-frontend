@@ -72,14 +72,15 @@ export const SuitesView: React.FC<SuitesViewProps> = ({ onNotify, onGoNewRun }) 
             status: '활성' as SuiteStatus,
           }));
           setSuites(mappedSuites);
-          setSelectedSuite((current) => {
-            if (!current) {
-              if (autoSelectedRef.current) return current;
-              autoSelectedRef.current = true;
-              return mappedSuites[0] ?? null;
-            }
-            return mappedSuites.find((suite) => suite.id === current.id) ?? current;
-          });
+          // updater는 StrictMode에서 두 번 호출될 수 있어 ref 변경을 updater 밖에서 한다.
+          if (!autoSelectedRef.current) {
+            autoSelectedRef.current = true;
+            setSelectedSuite(mappedSuites[0] ?? null);
+          } else {
+            setSelectedSuite((current) => (
+              current ? mappedSuites.find((suite) => suite.id === current.id) ?? current : current
+            ));
+          }
           setHasLoadedSuites(true);
         }
       } catch (error) {
