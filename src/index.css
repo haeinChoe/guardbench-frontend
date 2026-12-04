@@ -1,30 +1,121 @@
 @import "tailwindcss";
 
+/*
+ * 디자인 토큰. 화면 코드는 hex 대신 아래 이름의 utility(bg-canvas, text-ink, border-line …)를 쓴다.
+ * 라이트 값은 :root, 다크 값은 :root[data-theme="dark"]에 두며 useTheme가 data-theme을 바꾼다.
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @layer base {
   :root {
-    --ink: #17202a;
-    --muted: #697586;
-    --line: #e5e9ee;
-    --canvas: #f6f7f9;
-    --panel: #ffffff;
-    --nav: #101923;
-    --nav-2: #192532;
-    --green: #1a7f5a;
-    --green-bg: #e9f7f1;
-    --red: #bd3b35;
-    --red-bg: #fff0ef;
-    --amber: #a56512;
-    --amber-bg: #fff7e8;
-    --blue: #246fa8;
-    --blue-bg: #edf6fc;
-    --purple: #7455a6;
-    --purple-bg: #f3effa;
-    --shadow: 0 12px 34px rgba(18, 32, 45, 0.08);
-    --radius: 16px;
+    --gb-canvas: #f6f6f3;
+    --gb-panel: #ffffff;
+    --gb-ink: #1b1c1e;
+    --gb-sub: #575b62;
+    --gb-line: #e4e4df;
+    --gb-line-strong: #cfcfc8;
+    --gb-accent: #2e55c9;
+    --gb-accent-strong: #1f3e99;
+    --gb-fail: #b8430f;
+    --gb-fail-soft: #fbf1eb;
+    --gb-pass: #1d7348;
+    --gb-pass-soft: #eef5f0;
+    --gb-warn: #8a5a00;
+    --gb-warn-soft: #fbf4e2;
+    --gb-select: #eaf0fc;
+    --gb-track: #e4e4df;
+    --gb-solid: #1b1c1e;
+    --gb-on-solid: #ffffff;
+    --gb-off: #8a8e95;
+    --gb-scrim: rgb(27 28 30 / 0.45);
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    --gb-canvas: #0e1013;
+    --gb-panel: #15181c;
+    --gb-ink: #e7e9ec;
+    --gb-sub: #a0a7b0;
+    --gb-line: #22272d;
+    --gb-line-strong: #2f353c;
+    --gb-accent: #8ab0ff;
+    --gb-accent-strong: #b5cdff;
+    --gb-fail: #ff9a5c;
+    --gb-fail-soft: #3a2116;
+    --gb-pass: #5fb98a;
+    --gb-pass-soft: #17281e;
+    --gb-warn: #e8c27a;
+    --gb-warn-soft: #2e2614;
+    --gb-select: #232a36;
+    --gb-track: #2c3238;
+    --gb-solid: #e7e9ec;
+    --gb-on-solid: #0e1013;
+    --gb-off: #6a717a;
+    --gb-scrim: rgb(0 0 0 / 0.6);
+    color-scheme: dark;
+  }
+
+  html {
+    background-color: var(--gb-canvas);
+    color: var(--gb-ink);
   }
 
   body {
-    font-family: Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gb-accent);
+    outline-offset: 2px;
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--gb-canvas);
+  --color-panel: var(--gb-panel);
+  --color-ink: var(--gb-ink);
+  --color-sub: var(--gb-sub);
+  --color-line: var(--gb-line);
+  --color-line-strong: var(--gb-line-strong);
+  --color-accent: var(--gb-accent);
+  --color-accent-strong: var(--gb-accent-strong);
+  --color-fail: var(--gb-fail);
+  --color-fail-soft: var(--gb-fail-soft);
+  --color-pass: var(--gb-pass);
+  --color-pass-soft: var(--gb-pass-soft);
+  --color-warn: var(--gb-warn);
+  --color-warn-soft: var(--gb-warn-soft);
+  --color-select: var(--gb-select);
+  --color-track: var(--gb-track);
+  --color-solid: var(--gb-solid);
+  --color-on-solid: var(--gb-on-solid);
+  --color-off: var(--gb-off);
+  --color-scrim: var(--gb-scrim);
+}
+
+@theme {
+  --font-sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer components {
+  /* 화면 안 구획 제목. 아래 진한 선으로 구역을 나눈다. */
+  .gb-section-title {
+    margin: 0;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--gb-ink);
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--gb-sub);
+  }
+
+  /* 숫자, ID, 코드. 자릿수가 맞도록 고정폭 숫자를 쓴다. */
+  .gb-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -41,4 +132,10 @@
 
 .animate-rise {
   animation: rise 0.22s ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise {
+    animation: none;
+  }
 }

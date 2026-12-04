@@ -14,10 +14,8 @@ export type AssertionStatus = 'PASS' | 'FAIL' | 'NONE'; // NONE = 생성 안 됨
 export interface StatItem {
   label: string;
   value: string | number;
-  note: string;
-  deltaUp?: boolean;
-  color?: string;
-  tintBg?: string;
+  note?: string;
+  tone?: 'fail';
 }
 
 export interface ActivityItem {

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ViewType } from './types';
-import { Sidebar } from './components/layout/Sidebar';
-import { Topbar } from './components/layout/Topbar';
+import { AppHeader, type AppHeaderNavItem } from './components/layout/AppHeader';
 import { DashboardView } from './components/views/DashboardView';
 import { SuitesView } from './components/views/SuitesView';
 import { NewRunView } from './components/views/NewRunView';
@@ -19,16 +18,17 @@ import {
   type AppRoute,
 } from './routing/routes';
 import { useRegressionComparison } from './hooks/useRegressionComparison';
+import { useTheme } from './hooks/useTheme';
 import { shouldRefreshRegressionAfterRunFinished } from './hooks/regressionComparisonState';
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>(() => parseRoute(window.location.pathname));
   const [rememberedRunId, setRememberedRunId] = useState(() => selectedRunIdForRoute(route, ''));
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const currentView = route.view;
   const layoutView = route.view === 'invalid-run' ? route.sourceView : route.view;
   const selectedRunId = selectedRunIdForRoute(route, rememberedRunId);
+  const { theme, toggleTheme } = useTheme();
   const regression = useRegressionComparison(selectedRunId, currentView === 'regression');
   const {
     runId: regressionRunId,
@@ -60,7 +60,6 @@ export function App() {
     }
     setRememberedRunId((current) => selectedRunIdForRoute(nextRoute, current));
     setRoute(nextRoute);
-    setIsMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -95,85 +94,94 @@ export function App() {
     />
   );
 
+  const navItems: AppHeaderNavItem[] = (
+    [
+      ['dashboard', '대시보드'],
+      ['suites', '테스트 스위트'],
+      ['runs', '실행 이력'],
+      ['result', '결과 상세'],
+    ] as const
+  ).map(([view, label]) => ({ view, label, href: routePath(routeForView(view, selectedRunId)) }));
+
   return (
-    <div className="min-h-screen flex bg-[#f6f7f9] text-[#17202a]">
-      <Sidebar
+    <div className="min-h-screen bg-canvas text-ink">
+      <AppHeader
         currentView={layoutView}
-        onSelectView={handleSelectView}
-        isOpen={isMobileMenuOpen}
-        onClose={() => setIsMobileMenuOpen(false)}
+        navItems={navItems}
+        newRunHref={routePath({ view: 'new-run' })}
+        onNavigate={handleSelectView}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
-      <div className="flex-1 flex flex-col min-w-0">
-        <Topbar
-          currentView={layoutView}
-          isMobileMenuOpen={isMobileMenuOpen}
-          onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-        />
-
-        <main className="flex-1 p-6 sm:p-8 max-w-[1500px] w-full mx-auto">
-          {currentView === 'invalid-run' && (
-            <section role="alert" className="rounded-xl border border-red-200 bg-white p-6 space-y-3">
-              <h1 className="text-xl font-bold">잘못된 실행 주소입니다.</h1>
-              <p className="text-sm text-[#697586]">Run ID가 올바르지 않습니다. 실행 이력에서 확인할 실행을 선택해 주세요.</p>
-              <button
-                onClick={() => navigate({ view: 'runs' })}
-                className="rounded-lg bg-[#14231d] px-4 py-2 text-sm font-bold text-white"
-              >
-                실행 이력으로 이동
-              </button>
-            </section>
-          )}
-          {runtimeConfig.dataMode === 'demo' && (
-            <div className="mb-5 rounded-xl border border-[#e6c979] bg-[#fff7e8] px-4 py-3 text-xs font-bold text-[#78501b]">
-              DEMO 데이터 모드입니다. 화면의 데모·정적 정보는 실제 API 결과가 아닙니다.
-            </div>
-          )}
-          {currentView === 'dashboard' && (
-            <DashboardView
-              onGoNewRun={() => handleSelectView('new-run')}
-              onGoRuns={() => handleSelectView('runs')}
-            />
-          )}
-          {currentView === 'suites' && <SuitesView onNotify={showToast} />}
-          {currentView === 'new-run' && (
-            <NewRunView
-              onNotify={showToast}
-              onRunCreated={(runId) => {
-                handleSelectRun(runId);
-              }}
-            />
-          )}
-          {currentView === 'runs' && (
-            <RunsView
-              onGoNewRun={() => handleSelectView('new-run')}
-              onSelectRun={handleSelectRun}
-            />
-          )}
-          {currentView === 'result' && (
-            // ResultDetailView의 Run별 UI 상태는 key에 의해 함께 초기화된다.
-            <ResultDetailView
-              key={selectedRunId}
-              selectedRunId={selectedRunId}
-              onGoNewRun={() => handleSelectView('new-run')}
-              onRunFinished={handleRunFinished}
-              onRefreshRegression={retryRegression}
-              regressionRefreshing={regression.summary.loading}
-              regressionSummary={regressionSummary}
-            />
-          )}
-          {currentView === 'regression' && (
-            <RegressionDetailView
-              regression={regression.detail}
-              onBack={() => navigate({ view: 'result', runId: selectedRunId })}
-            />
-          )}
-        </main>
-      </div>
+      <main className="mx-auto w-full max-w-[1360px] px-4 pb-16 pt-6 sm:px-10 sm:pt-8">
+        {runtimeConfig.dataMode === 'demo' && (
+          <div className="mb-5 flex items-center gap-2.5 rounded-md bg-warn-soft px-4 py-3 text-sm font-medium text-ink">
+            <span aria-hidden="true" className="h-[9px] w-[9px] shrink-0 border-2 border-warn" />
+            DEMO 데이터 모드입니다. 화면의 데모·정적 정보는 실제 API 결과가 아닙니다.
+          </div>
+        )}
+        {currentView === 'invalid-run' && (
+          <section role="alert" className="flex max-w-[640px] flex-col items-start gap-3 rounded-lg border border-line bg-panel p-6">
+            <h1 className="m-0 text-xl font-semibold">잘못된 실행 주소입니다.</h1>
+            <p className="m-0 text-sub">Run ID가 올바르지 않습니다. 실행 이력에서 확인할 실행을 선택해 주세요.</p>
+            <button
+              type="button"
+              onClick={() => navigate({ view: 'runs' })}
+              className="h-10 rounded-md bg-solid px-4 text-sm font-medium text-on-solid"
+            >
+              실행 이력으로 이동
+            </button>
+          </section>
+        )}
+        {currentView === 'dashboard' && (
+          <DashboardView
+            onGoNewRun={() => handleSelectView('new-run')}
+            onGoRuns={() => handleSelectView('runs')}
+            onSelectRun={handleSelectRun}
+          />
+        )}
+        {currentView === 'suites' && <SuitesView onNotify={showToast} onGoNewRun={() => handleSelectView('new-run')} />}
+        {currentView === 'new-run' && (
+          <NewRunView
+            onNotify={showToast}
+            onRunCreated={(runId) => {
+              handleSelectRun(runId);
+            }}
+          />
+        )}
+        {currentView === 'runs' && (
+          <RunsView
+            onGoNewRun={() => handleSelectView('new-run')}
+            onSelectRun={handleSelectRun}
+          />
+        )}
+        {currentView === 'result' && (
+          // ResultDetailView의 Run별 UI 상태는 key에 의해 함께 초기화된다.
+          <ResultDetailView
+            key={selectedRunId}
+            selectedRunId={selectedRunId}
+            onGoNewRun={() => handleSelectView('new-run')}
+            onGoRuns={() => handleSelectView('runs')}
+            onRunFinished={handleRunFinished}
+            onRefreshRegression={retryRegression}
+            regressionRefreshing={regression.summary.loading}
+            regressionSummary={regressionSummary}
+          />
+        )}
+        {currentView === 'regression' && (
+          <RegressionDetailView
+            regression={regression.detail}
+            onBack={() => navigate({ view: 'result', runId: selectedRunId })}
+          />
+        )}
+      </main>
 
       {toastMessage && (
-        <div className={`fixed bottom-6 right-6 ${LAYER_CLASS.toast} bg-[#14231d] text-white px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold animate-rise flex items-center gap-2`}>
-          <span>✓</span>
+        <div
+          className={`fixed bottom-6 right-6 ${LAYER_CLASS.toast} flex items-center gap-2.5 rounded-md bg-solid px-4 py-3 text-sm font-medium text-on-solid shadow-lg animate-rise`}
+        >
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-current" />
           {toastMessage}
         </div>
       )}
