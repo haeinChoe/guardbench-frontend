@@ -1,7 +1,5 @@
+// 겹치는 surface의 순서. 머리 영역은 문서 흐름 안에 있어 별도 layer가 없다.
 export const LAYER_CLASS = {
-  topbar: 'z-40',
-  mobileSidebarBackdrop: 'z-40',
-  sidebar: 'z-50',
   dialog: 'z-[60]',
   toast: 'z-[70]',
 } as const;

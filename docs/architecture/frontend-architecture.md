@@ -2,9 +2,9 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-09-26
+> Last reviewed: 2026-12-04
 > Canonical source: GitHub repository (`src/`)
-> Scope: GitHub Issues #34, #62, #86, #111, #113
+> Scope: GitHub Issues #34, #62, #86, #111, #113, #31
 > #86 갱신: 단일 Target 생성 계약과 결과·회귀 화면의 평가 정책 metadata 제거를 반영한다.
 > Canonical API: [`../api/openapi.yaml`](../api/openapi.yaml) (`APPROVED`)
 > Product flows: [`../product/screen-spec.md`](../product/screen-spec.md), [`../product/user-flows.md`](../product/user-flows.md)
@@ -36,7 +36,7 @@ Views와 data-aware modal은 API service를 직접 호출할 수 있고 polling/
 ## 2. 현재 구조 (`Current behavior`)
 
 - `main.tsx`가 React `StrictMode` 아래 `App`을 렌더링한다.
-- `App`이 shell, 현재 view, 선택 Run ID, mobile menu와 toast를 소유한다.
+- `App`이 shell, 현재 view, 선택 Run ID와 toast를 소유한다. 테마는 `useTheme`이 `html[data-theme]`과 `localStorage`로 관리한다.
 - 별도 routing library, 전역 server-state 계층과 전역 React error boundary는 없다.
 - `views`와 data-aware modal이 API 호출, loading/error, DTO 변환과 사용자 표현을 함께 담당한다.
 - `services`가 endpoint 함수와 수동 DTO를 소유하고 `apiClient`가 base URL, fetch와 envelope unwrap을 담당한다.
@@ -86,15 +86,15 @@ fixture-backed demo adapter와 fail-fast 설정 처리는 구현되어 있지 �
 
 | 상태 | 서버 source of truth | 현재 요청·상태 owner | 분리된 local state |
 | --- | --- | --- | --- |
-| Suite 목록 | `GET /test-suites` | `SuitesView` | 선택 card, 생성 modal |
+| Suite 목록 | `GET /test-suites` | `SuitesView` | 선택 Suite, 옆 패널의 미저장 입력 guard, 생성 modal |
 | Suite 내 TestCase 목록 | `GET /test-suites/{id}/test-cases` | `useSuiteTestCases` | 현재 page와 collection 갱신 상태 |
-| TestCase mutation | TestCase service | `SuiteDetailModal` | create/edit draft와 선택 row |
+| TestCase mutation | TestCase service | `SuiteDetailPanel` | create/edit draft와 선택 row |
 | Suite 생성 form | TestSuite service | `CreateSuiteModal` | Suite 이름·설명, mutation·modal lifecycle; 선택 초기 TestCase의 draft·import·preview·field validation은 `InitialTestCasesEditor` |
 | Suite 삭제 | `DELETE /test-suites/{id}` | `SuiteDeleteConfirmationDialog` | 확인 dialog의 pending/error와 focus lifecycle |
-| Run 목록 | `GET /test-runs` | `RunsView` | 검색·상태 filter |
-| Run 상세와 polling | `GET /test-runs/{id}` | `ResultDetailView` + `useLiveRunProgress` | result selection, filters, tabs |
+| Run 목록 | `GET /test-runs` | `RunsView` | 검색·상태 filter, 요약 패널에 표시할 선택 Run |
+| Run 상세와 polling | `GET /test-runs/{id}` | `ResultDetailView` + `useLiveRunProgress` | Run별 Snapshot 선택(결과 패널), filters |
 | Run 결과 목록 | `GET /test-runs/{id}/results` | `useResultDetailQueries` + `ResultDetailView` | hook은 요청 identity, stale 응답 방지, facet·race 복구를 소유하고 view는 filter/page 입력과 표현을 소유한다. list DTO에 Application Response 없음 |
-| Run 결과 상세 | `GET /test-runs/{id}/results/{snapshotId}` | `ApplicationResponseEvidence` | dialog open 시 조회한 `TestRunResultDetailRes` |
+| Run 결과 상세 | `GET /test-runs/{id}/results/{snapshotId}` | `ApplicationResponseEvidence` | Snapshot 결과 패널을 열 때 조회한 `TestRunResultDetailRes` |
 | Evaluator metrics | `GET /test-runs/{id}/evaluator-metrics` | `useResultDetailQueries` + `ResultDetailView` | hook은 Run별 조회와 stale 응답 방지를 소유하고 view는 표현 상태를 소유한다. |
 | Comparable Runs와 comparison | comparison endpoints | `App` + `useRegressionComparison` | 선택 comparison Run 및 화면 state; query 응답 적용과 identity guard는 `regressionComparisonState` transition |
 
@@ -219,7 +219,7 @@ RunDetail
 - result filter는 저장 결과 목록만 좁히며 metrics를 바꾸지 않는다.
 - `evaluationOutcome`의 TP/TN/FP/FN 분류는 서버 결과를 보존하며 verdict가 없으면 추정하지 않는다.
 - `APPLICATION_TARGET` 또는 `EVALUATOR` failure stage는 assertion과 다른 축으로 표시한다.
-- 결과 목록은 `TestRunResultListItemRes`를 사용하고 Application Response를 포함하지 않는다. Snapshot 상세 dialog가 열리면 `ApplicationResponseEvidence`가 결과 상세 API를 별도로 호출하고 `applicationResponse`를 component state에 보관한다. 값이 있을 때 기본은 접힌 상태이며 사용자가 reveal action을 선택하면 dialog 안에 표시한다.
+- 결과 목록은 `TestRunResultListItemRes`를 사용하고 Application Response를 포함하지 않는다. Snapshot 결과 패널이 열리면 `ApplicationResponseEvidence`가 결과 상세 API를 별도로 호출하고 `applicationResponse`를 component state에 보관한다. 값이 있을 때 기본은 접힌 상태이며 사용자가 reveal action을 선택하면 패널 안에 표시한다.
 - Application Response 외의 provider 원문, stack trace와 내부 예외 메시지는 별개 데이터이며 공개 결과로 추측하거나 보충하지 않는다.
 - results 또는 evaluator-metrics가 `TEST_RUN_NOT_FINISHED`를 반환하면 detail 상태를 다시 조회하고 진행 흐름으로 복귀한다.
 
@@ -297,9 +297,9 @@ comparability 규칙을 프론트에서 복제하거나 같은 Suite라는 이�
 ### 현재 (`Current behavior`)
 
 - `App`: shell, route 전환, 선택 Run, Regression orchestration과 toast
-- `layout`: sidebar/topbar와 mobile navigation
+- `layout`: 상단 header(`AppHeader`)의 주 메뉴, 테마 toggle과 새 실행 action
 - `views`: 화면 composition + request + mapping + 상태 표현
-- `common`: 표시 component와 data-aware modal 혼재
+- `common`: 표시 component와 data-aware modal·패널 혼재
 - `hooks`: Run progress polling과 Regression 조회 orchestration
 
 ### 목표 (`DRAFT`)

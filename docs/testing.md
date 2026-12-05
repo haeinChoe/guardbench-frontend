@@ -2,9 +2,9 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-09-26
+> Last reviewed: 2026-12-04
 > Canonical source: GitHub repository (`package.json`, test configuration and tests)
-> Scope: GitHub Issues #111, #113
+> Scope: GitHub Issues #111, #113, #31
 
 ## 1. 선택한 구성
 
@@ -81,7 +81,7 @@ stub handler는 예상하지 않은 요청을 명시적으로 실패시켜야 �
 
 ## 6. 첫 대표 사례
 
-`SuiteDetailModal.browser.test.tsx`는 다음을 검증한다.
+`SuiteDetailPanel.browser.test.tsx`는 다음을 검증한다.
 
 - 수정 폼의 기존 다섯 값 prefill
 - 필수값 오류와 오류 입력으로 focus 이동
@@ -89,15 +89,24 @@ stub handler는 예상하지 않은 요청을 명시적으로 실패시켜야 �
 - 저장 중 중복 제출 차단
 - API 실패 후 편집 초안 유지와 재시도
 - 취소 및 저장 성공 뒤 수정 trigger로 focus 복귀
-- 360px viewport에서 이전·다음 가로쓰기와 페이지네이션 → 삭제 → 닫기 focus order
+- 목록 옆 패널이 열릴 때 focus를 가져가지 않고 dialog role을 쓰지 않음
+- 360px viewport에서 이전·다음 가로쓰기와 페이지네이션 → 스위트 삭제 focus order
 - Suite 삭제 확인 취소 시 trigger로 focus 복귀와 삭제 요청 실패 후 재시도
 
 ## 7. Quality Gate evidence 사례
 
 `QualityGateEvidence.browser.test.tsx`는 status 표현과 서버 판정 근거가 실제 DOM에서 일관되게 연결되는지 검증한다.
 
-- PASS, FAIL, NOT_EVALUATED와 결정 전 상태의 accessible card name
-- 기대 일치율·실행 성공률의 현재값, 최소 기준과 `passed` 기반 충족 여부
-- FAIL 상태에서 `aria-labelledby`로 이름이 연결된 실패 이유 영역
+- FAIL 제목 아래 문장이 기준 미달 metric을 먼저 말하는지
+- `Quality Gate 판정 근거` 목록의 기대 일치율·실행 성공률 현재값, 최소 기준과 `passed` 기반 기준 충족·미달
+- 진행 중인 Run에서 Gate 제목 대신 진행 단계 제목 표시
 - `passed`를 value와 threshold로 다시 계산하지 않는 표시 계약
 - metrics가 없는 상태에서 수치를 발명하지 않고 상태별 안내 문구 표시
+
+## 8. 화면 셸과 테마 사례
+
+`AppHeader.browser.test.tsx`는 다크 모드 toggle의 `aria-pressed`, `html[data-theme]` 적용과 `localStorage` 저장, 저장값이 OS 설정보다 우선하는지, 주 메뉴의 `aria-current="page"`와 일반 click이 앱 안 이동으로 처리되는지 검증한다.
+
+`DashboardView.browser.test.tsx`는 첫 줄 문장이 서버 Gate status의 FAIL 수를 쓰는지, 실패 이유가 metric `passed` 값을 따르는지, 실제 empty와 조회 오류를 구분하고 오류 때 demo data로 대체하지 않는지 검증한다.
+
+`SuitesView.browser.test.tsx`는 처음 목록을 받았을 때 `StrictMode`에서도 첫 Suite 패널이 열리고 닫은 뒤 다시 열리지 않는지 확인한다. `ResultDetailView.browser.test.tsx`는 Snapshot 결과 패널을 열 때 패널 제목으로 focus가 가고 Escape로 닫으면 `보기` button으로 돌아오는지 확인한다.

@@ -66,45 +66,41 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('a FINISHED run shows only the snapshot count without a derived execution count', async () => {
+test('a FINISHED run shows the case count without a derived execution count', async () => {
   const { screen, requests } = await renderRunsView([finishedRun, runningRun]);
 
-  await expect.element(screen.getByText('5 snapshots', { exact: true })).toBeVisible();
-  await expect.element(screen.getByText('4 snapshots · 실행 중 (1/4)')).toBeVisible();
-  await expect.element(screen.getByText(/executions/)).not.toBeInTheDocument();
+  await expect.element(screen.getByRole('button', { name: 'Run #12 요약 보기' })).toBeVisible();
+  await expect.element(screen.getByText('1/4', { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(/executions|snapshots/)).not.toBeInTheDocument();
   expect(requests).toHaveLength(1);
 });
 
-test('the Run detail button is reachable with Tab and opens the run once with Enter or Space', async () => {
+test('the first run is summarized in the side panel and another run can be selected with the keyboard', async () => {
   const { screen, onSelectRun } = await renderRunsView([finishedRun, runningRun]);
-  const detailButton = screen.getByRole('button', { name: 'Run #12 상세 보기' });
-  await expect.element(detailButton).toBeVisible();
+  const panel = screen.getByRole('complementary', { name: /#12/ });
+  await expect.element(panel).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Run #12 요약 보기' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(screen.getByText('Quality Gate 통과')).toBeVisible();
 
-  screen.getByRole('combobox', { name: '실행 상태 필터' }).element().focus();
+  screen.getByRole('button', { name: '새로고침' }).element().focus();
   await userEvent.tab();
-  await expect.poll(() => document.activeElement).toBe(detailButton.element());
-
+  await expect.poll(() => document.activeElement).toBe(screen.getByRole('button', { name: 'Run #12 요약 보기' }).element());
+  await userEvent.tab();
   await userEvent.keyboard('{Enter}');
-  expect(onSelectRun).toHaveBeenCalledTimes(1);
-  expect(onSelectRun).toHaveBeenCalledWith('12');
 
-  onSelectRun.mockClear();
-  await userEvent.keyboard(' ');
-  expect(onSelectRun).toHaveBeenCalledTimes(1);
-  expect(onSelectRun).toHaveBeenCalledWith('12');
+  await expect.element(screen.getByRole('button', { name: 'Run #13 요약 보기' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.element(screen.getByText('Quality Gate 평가 전')).toBeVisible();
+  await expect.element(screen.getByRole('progressbar', { name: '처리한 케이스' })).toHaveAttribute('aria-valuenow', '1');
+  expect(onSelectRun).not.toHaveBeenCalled();
 });
 
-test('clicking the detail button or another cell of the row opens the run exactly once', async () => {
-  const { screen, onSelectRun } = await renderRunsView([finishedRun]);
+test('the panel action opens the selected run detail exactly once', async () => {
+  const { screen, onSelectRun } = await renderRunsView([finishedRun, runningRun]);
 
-  await screen.getByRole('button', { name: 'Run #12 상세 보기' }).click();
+  await screen.getByRole('button', { name: 'Run #13 요약 보기' }).click();
+  await screen.getByRole('button', { name: 'Run #13 결과 상세 열기' }).click();
   expect(onSelectRun).toHaveBeenCalledTimes(1);
-  expect(onSelectRun).toHaveBeenCalledWith('12');
-
-  onSelectRun.mockClear();
-  await screen.getByText('Suite #7').click();
-  expect(onSelectRun).toHaveBeenCalledTimes(1);
-  expect(onSelectRun).toHaveBeenCalledWith('12');
+  expect(onSelectRun).toHaveBeenCalledWith('13');
 });
 
 test('the search input and status filter have accessible names', async () => {
@@ -118,7 +114,7 @@ test('a search or filter with no matches is distinct from an empty history and c
   const { screen } = await renderRunsView([finishedRun, runningRun]);
   const searchInput = screen.getByRole('textbox', { name: '실행 이력 검색' });
   const statusFilter = screen.getByRole('combobox', { name: '실행 상태 필터' });
-  await expect.element(screen.getByRole('button', { name: 'Run #12 상세 보기' })).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Run #12 요약 보기' })).toBeVisible();
 
   await statusFilter.selectOptions('GATE_FAIL');
   await expect.element(screen.getByText('검색어나 상태 조건에 맞는 실행이 없습니다.')).toBeVisible();
@@ -130,8 +126,8 @@ test('a search or filter with no matches is distinct from an empty history and c
   await statusFilter.selectOptions('GATE_PASS');
 
   await screen.getByRole('button', { name: '조건 초기화' }).click();
-  await expect.element(screen.getByRole('button', { name: 'Run #12 상세 보기' })).toBeVisible();
-  await expect.element(screen.getByRole('button', { name: 'Run #13 상세 보기' })).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Run #12 요약 보기' })).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: 'Run #13 요약 보기' })).toBeVisible();
   await expect.element(searchInput).toHaveValue('');
   await expect.element(statusFilter).toHaveValue('ALL');
   await expect.element(screen.getByText('검색어나 상태 조건에 맞는 실행이 없습니다.')).not.toBeInTheDocument();

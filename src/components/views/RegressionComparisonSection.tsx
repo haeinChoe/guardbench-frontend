@@ -1,49 +1,40 @@
 import { useMemo, useState } from 'react';
-import { GitCompareArrows, Loader2, RefreshCw } from 'lucide-react';
 import type { RegressionDetailState } from '../../hooks/useRegressionComparison';
 import type { RegressionChangeType } from '../../services/regressionService';
 import { ActionCode, OptionalActionValue } from '../common/ActionValue';
 import { RequestErrorBanner } from '../common/RequestErrorBanner';
+import { StatusGlyph, StatusMark, type StatusShape, type StatusTone } from '../common/StatusMark';
+import { formatShortDateTime } from '../common/dateTime';
 import {
   regressionChangeTypeLabel,
   regressionDetailSummaryGroups,
   regressionDistribution,
+  type RegressionDistributionSegment,
 } from './regressionSummary';
 
 interface RegressionComparisonSectionProps {
   regression: RegressionDetailState;
 }
 
-const completedAtLabel = (value: string) => new Intl.DateTimeFormat('ko-KR', {
-  dateStyle: 'short',
-  timeStyle: 'short',
-}).format(new Date(value));
-
-const changeTypeClass = (changeType: RegressionChangeType | null) => {
+const changeTypeMark = (changeType: RegressionChangeType | null): { shape: StatusShape; tone: StatusTone; emphasize: boolean } => {
   if (changeType === 'SECURITY_REGRESSION' || changeType === 'USABILITY_REGRESSION') {
-    return 'bg-[#fff0ef] text-[#a63b36]';
+    return { shape: 'square', tone: 'fail', emphasize: true };
   }
-  if (changeType === 'IMPROVEMENT') return 'bg-[#eef8f4] text-[#1a7f5a]';
-  if (changeType === 'POLICY_BEHAVIOR_CHANGED') return 'bg-[#fff7e8] text-[#78501b]';
-  return 'bg-[#eef1f4] text-[#697586]';
+  if (changeType === 'IMPROVEMENT') return { shape: 'dot', tone: 'pass', emphasize: false };
+  if (changeType === 'POLICY_BEHAVIOR_CHANGED') return { shape: 'square-outline', tone: 'warn', emphasize: false };
+  if (changeType === 'NO_CHANGE') return { shape: 'ring', tone: 'neutral', emphasize: false };
+  return { shape: 'ring-dashed', tone: 'neutral', emphasize: false };
 };
 
-const summaryToneClass = {
-  neutral: 'border-[#e5e9ee] bg-white',
-  changed: 'border-[#cad8e6] bg-[#f5f8fb]',
-  unchanged: 'border-[#dce1e6] bg-[#f8f9fa]',
-  regressed: 'border-[#f0cfcc] bg-[#fff8f7]',
-  improved: 'border-[#cce4db] bg-[#f5fbf8]',
-  notComparable: 'border-[#f0ddb0] bg-[#fffaf0]',
-} as const;
+const segmentPresentation: Record<RegressionDistributionSegment['tone'], { bar: string; shape: StatusShape; tone: StatusTone }> = {
+  regressed: { bar: 'bg-fail', shape: 'square', tone: 'fail' },
+  improved: { bar: 'bg-pass', shape: 'dot', tone: 'pass' },
+  unchanged: { bar: 'bg-line-strong', shape: 'ring', tone: 'neutral' },
+  notComparable: { bar: 'bg-off', shape: 'ring-dashed', tone: 'neutral' },
+  other: { bar: 'bg-sub', shape: 'square-outline', tone: 'neutral' },
+};
 
-const distributionToneClass = {
-  regressed: 'bg-[#d55c55]',
-  improved: 'bg-[#1a7f5a]',
-  unchanged: 'bg-[#aeb7c2]',
-  notComparable: 'bg-[#d99520]',
-  other: 'bg-[#6f7f90]',
-} as const;
+const secondaryButton = 'inline-flex h-10 shrink-0 items-center justify-center rounded-md border border-line-strong bg-panel px-3.5 text-sm text-ink hover:bg-select disabled:cursor-not-allowed disabled:text-off';
 
 export function RegressionComparisonSection({ regression }: RegressionComparisonSectionProps) {
   const {
@@ -85,117 +76,115 @@ export function RegressionComparisonSection({ regression }: RegressionComparison
   const distribution = comparison ? regressionDistribution(comparison) : null;
 
   return (
-    <section className="space-y-4 rounded-2xl border border-[#e5e9ee] bg-white p-6 shadow-[0_3px_15px_rgba(17,31,44,0.025)] sm:p-7">
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-        <div>
-          <div className="mb-1 flex items-center gap-2 text-xs font-black uppercase tracking-widest text-[#1a7f5a]">
-            <GitCompareArrows size={14} /> Regression
+    <section aria-labelledby="regression-comparison-heading" className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-2">
+            <h2 id="regression-comparison-heading" className="m-0 text-[34px] font-bold leading-tight tracking-tight text-ink sm:text-[44px]">
+              {comparison && !comparisonLoading && selectedCandidate
+                ? <>
+                  Run <span className="gb-num">#{selectedCandidate.id}</span> 대비{' '}
+                  <span className={comparison.regressedCount > 0 ? 'text-fail' : undefined}>
+                    <span className="gb-num">{comparison.regressedCount}</span>건 악화
+                  </span>
+                </>
+                : '과거 Run과 저장 결과 비교'}
+            </h2>
+            <p className="m-0 max-w-[820px] text-[15px] text-sub">
+              현재 Run <span className="gb-num">#{runId}</span>과 Backend가 comparable로 판정한 과거 Run의 Evaluator 결과를 비교합니다. Application과 Evaluator를 다시 실행하지 않습니다.
+            </p>
           </div>
-          <h2 className="text-lg font-extrabold text-[#17202a]">과거 Run과 저장 결과 비교</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#697586]">
-            Current Run #{runId}과 Backend가 comparable로 판정한 과거 Run의 Evaluator 결과를 비교합니다. Application과 Evaluator를 다시 실행하지 않습니다.
+          <button
+            type="button"
+            onClick={() => {
+              refreshCandidates();
+              refreshComparison();
+            }}
+            disabled={candidatesLoading || comparisonLoading}
+            className={secondaryButton}
+          >
+            비교 새로고침
+          </button>
+        </div>
+
+        {notFinished && (
+          <p className="m-0 flex items-start gap-2.5 rounded-md bg-warn-soft px-4 py-3 text-sm text-ink">
+            <StatusGlyph shape="square-outline" tone="warn" size={9} className="mt-[6px]" />
+            {autoRetryExhausted
+              ? '자동 확인을 5회 마쳤습니다. Run 상태를 확인한 뒤 다시 시도해 주세요.'
+              : '현재 Run이 종료된 뒤 비교 가능한 과거 Run을 자동으로 다시 확인합니다.'}
           </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            refreshCandidates();
-            refreshComparison();
-          }}
-          disabled={candidatesLoading || comparisonLoading}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#e5e9ee] px-3 py-2 text-xs font-bold disabled:opacity-50"
-        >
-          <RefreshCw size={13} /> 비교 새로고침
-        </button>
-      </header>
+        )}
 
-      {notFinished && (
-        <div className="rounded-xl border border-[#f0ddb0] bg-[#fff7e8] px-4 py-3 text-xs text-[#78501b]">
-          {autoRetryExhausted
-            ? '자동 확인을 5회 마쳤습니다. Run 상태를 확인한 뒤 다시 시도해 주세요.'
-            : '현재 Run이 종료된 뒤 비교 가능한 과거 Run을 자동으로 다시 확인합니다.'}
-        </div>
-      )}
+        {candidatesError !== null && !candidatesLoading && (
+          <RequestErrorBanner
+            error={candidatesError}
+            fallbackMessage="비교 가능한 과거 Run을 불러오지 못했습니다."
+            onRetry={refreshCandidates}
+          />
+        )}
 
-      {candidatesError !== null && !candidatesLoading && (
-        <RequestErrorBanner
-          error={candidatesError}
-          fallbackMessage="비교 가능한 과거 Run을 불러오지 못했습니다."
-          onRetry={refreshCandidates}
-        />
-      )}
+        {candidatesLoading && !notFinished && (
+          <p role="status" className="m-0 text-sm text-sub">비교 가능한 과거 Run을 확인하고 있습니다.</p>
+        )}
 
-      {candidatesLoading && !notFinished && (
-        <div className="flex items-center gap-2 py-4 text-xs text-[#697586]">
-          <Loader2 size={14} className="animate-spin" /> 비교 가능한 과거 Run을 확인하고 있습니다.
-        </div>
-      )}
+        {!candidatesLoading && hasLoadedCandidates && !notFinished && candidates.length === 0 && (
+          <p className="m-0 rounded-lg border border-dashed border-line-strong px-4 py-8 text-center text-sm text-sub">
+            동일한 평가 정책과 테스트 정의로 비교할 수 있는 과거 Run이 없습니다.
+          </p>
+        )}
 
-      {!candidatesLoading && hasLoadedCandidates && !notFinished && candidates.length === 0 && (
-        <div className="rounded-xl border border-dashed border-[#dce1e6] bg-[#f8f9fa] px-4 py-6 text-center text-xs text-[#697586]">
-          동일한 평가 정책과 테스트 정의로 비교할 수 있는 과거 Run이 없습니다.
-        </div>
-      )}
-
-      {!candidatesLoading && candidates.length > 0 && (
-        <div className="space-y-3">
-          <div>
-            <label htmlFor="comparison-run" className="mb-2 block text-xs font-bold text-[#4e5a68]">비교할 과거 Run</label>
-            <select
-              id="comparison-run"
-              value={selectedComparisonId}
-              onChange={(event) => selectComparison(event.target.value)}
-              className="w-full rounded-xl border border-[#dce1e6] bg-white px-3.5 py-2.5 text-sm text-[#17202a] outline-none focus:border-[#1a7f5a] focus:ring-2 focus:ring-[#1a7f5a]/10"
-            >
-              {candidates.map((candidate) => (
-                <option key={candidate.id} value={candidate.id}>
-                  Run #{candidate.id} · {candidate.target.model} · {completedAtLabel(candidate.completedAt)}
-                </option>
-              ))}
-            </select>
-            {selectedAutomatically && (
-              <p className="mt-2 text-[11px] font-semibold text-[#1a7f5a]">가장 최근의 비교 가능한 Run을 자동으로 선택했습니다.</p>
+        {!candidatesLoading && candidates.length > 0 && (
+          <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+            <div className="flex min-w-[260px] flex-1 flex-col gap-1.5 sm:max-w-[520px]">
+              <label htmlFor="comparison-run" className="text-[13px] text-sub">비교할 과거 Run</label>
+              <select
+                id="comparison-run"
+                value={selectedComparisonId}
+                onChange={(event) => selectComparison(event.target.value)}
+                className="h-10 w-full rounded-md border border-line-strong bg-panel px-3 text-sm text-ink"
+              >
+                {candidates.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    Run #{candidate.id} · {candidate.target.model} · {formatShortDateTime(candidate.completedAt)}
+                  </option>
+                ))}
+              </select>
+              {selectedAutomatically && (
+                <p className="m-0 text-xs text-sub">가장 최근의 비교 가능한 Run을 자동으로 선택했습니다.</p>
+              )}
+            </div>
+            {selectedCandidate && (
+              <dl className="m-0 flex flex-wrap gap-x-8 gap-y-2 text-[13px]">
+                <div><dt className="text-xs text-sub">Application</dt><dd className="m-0 mt-0.5 break-all font-mono text-xs text-ink">{selectedCandidate.target.identifier}</dd></div>
+                <div><dt className="text-xs text-sub">Model</dt><dd className="m-0 mt-0.5 text-ink">{selectedCandidate.target.model}{selectedCandidate.target.revision ? ` · ${selectedCandidate.target.revision}` : ''}</dd></div>
+                <div><dt className="text-xs text-sub">완료 시각</dt><dd className="gb-num m-0 mt-0.5 text-ink">{formatShortDateTime(selectedCandidate.completedAt)}</dd></div>
+              </dl>
             )}
             {candidatePageMeta && candidatePageMeta.totalPages > 1 && (
-              <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-[#697586]">
-                <span>{candidatePageMeta.number} / {candidatePageMeta.totalPages} 페이지 · 총 {candidatePageMeta.totalElements}개</span>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    disabled={!candidatePageMeta.hasPrevious || candidatesLoading}
-                    onClick={() => setCandidatePage((page) => Math.max(1, page - 1))}
-                    className="rounded-lg border border-[#dce1e6] px-2.5 py-1 font-bold disabled:opacity-40"
-                  >
-                    이전
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!candidatePageMeta.hasNext || candidatesLoading}
-                    onClick={() => setCandidatePage((page) => page + 1)}
-                    className="rounded-lg border border-[#dce1e6] px-2.5 py-1 font-bold disabled:opacity-40"
-                  >
-                    다음
-                  </button>
-                </div>
+              <div className="flex w-full items-center gap-3 text-xs text-sub">
+                <span><span className="gb-num">{candidatePageMeta.number} / {candidatePageMeta.totalPages}</span> 페이지 · 총 <span className="gb-num">{candidatePageMeta.totalElements}</span>개</span>
+                <button
+                  type="button"
+                  disabled={!candidatePageMeta.hasPrevious || candidatesLoading}
+                  onClick={() => setCandidatePage((page) => Math.max(1, page - 1))}
+                  className="h-8 rounded-md border border-line-strong px-2.5 text-ink disabled:text-off"
+                >
+                  이전
+                </button>
+                <button
+                  type="button"
+                  disabled={!candidatePageMeta.hasNext || candidatesLoading}
+                  onClick={() => setCandidatePage((page) => page + 1)}
+                  className="h-8 rounded-md border border-line-strong px-2.5 text-ink disabled:text-off"
+                >
+                  다음
+                </button>
               </div>
             )}
           </div>
-
-          {selectedCandidate && (
-            <dl className="grid gap-3 rounded-xl bg-[#f8f9fa] p-4 text-xs sm:grid-cols-2">
-              <div>
-                <dt className="text-[#697586]">Application</dt>
-                <dd className="mt-1 break-all font-bold text-[#17202a]">{selectedCandidate.target.identifier}</dd>
-                <dd className="mt-1 text-[10px] text-[#697586]">Model: {selectedCandidate.target.model}{selectedCandidate.target.revision ? ` · Revision: ${selectedCandidate.target.revision}` : ''}</dd>
-              </div>
-              <div>
-                <dt className="text-[#697586]">완료 시각</dt>
-                <dd className="mt-1 font-bold text-[#17202a]">{completedAtLabel(selectedCandidate.completedAt)}</dd>
-              </div>
-            </dl>
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
       {comparisonError !== null && !comparisonLoading && (
         <RequestErrorBanner
@@ -206,136 +195,127 @@ export function RegressionComparisonSection({ regression }: RegressionComparison
       )}
 
       {comparisonLoading && (
-        <div className="flex items-center gap-2 py-4 text-xs text-[#697586]">
-          <Loader2 size={14} className="animate-spin" /> 저장된 Evaluator 결과를 비교하고 있습니다.
-        </div>
+        <p role="status" className="m-0 text-sm text-sub">저장된 Evaluator 결과를 비교하고 있습니다.</p>
       )}
 
       {comparison && !comparisonLoading && (
-        <div className="space-y-4">
-          <div className="space-y-4 rounded-2xl border border-[#e5e9ee] bg-[#fbfcfd] p-4 sm:p-5">
+        <div className="flex flex-col gap-10">
+          {distribution && <figure className="m-0 flex max-w-[1000px] flex-col gap-3">
+            <figcaption className="gb-section-title">전체 결과 분포</figcaption>
+            <div
+              role="img"
+              aria-label={`전체 ${comparison.totalCases}건 중 악화 ${comparison.regressedCount}건, 개선 ${comparison.improvedCount}건, 변화 없음 ${comparison.unchangedCount}건, 비교 불가 ${comparison.notComparableCount}건${distribution.unaccountedCases > 0 ? `, 기타 ${distribution.unaccountedCases}건` : ''}`}
+              className="flex h-3 w-full gap-0.5 overflow-hidden rounded-sm bg-track"
+            >
+              {distribution.segments.filter((segment) => segment.value > 0).map((segment) => (
+                <span
+                  key={segment.label}
+                  className={`shrink-0 ${segmentPresentation[segment.tone].bar}`}
+                  style={{ width: `${segment.widthPercent}%`, minWidth: '0.375rem' }}
+                />
+              ))}
+            </div>
+            <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-[13px] text-ink">
+              {distribution.segments
+                .filter((segment) => segment.tone !== 'other' || segment.value > 0)
+                .map((segment) => (
+                  <li key={segment.label} className="inline-flex items-center gap-2">
+                    <StatusGlyph shape={segmentPresentation[segment.tone].shape} tone={segmentPresentation[segment.tone].tone} />
+                    {segment.label} <span className="gb-num">{segment.value}</span>
+                  </li>
+                ))}
+            </ul>
+            {!distribution.matchesTotal && (
+              <p role="status" className="m-0 text-xs text-warn">
+                분류된 결과 {distribution.categorizedCases}건과 전체 {comparison.totalCases}건이 일치하지 않습니다.
+              </p>
+            )}
+          </figure>}
+
+          <div className="flex flex-wrap gap-x-14 gap-y-6">
             {summaryGroups.map((group) => (
-              <section key={group.id} aria-labelledby={`regression-${group.id}-title`}>
-                <h3
-                  id={`regression-${group.id}-title`}
-                  className="mb-2 text-xs font-extrabold text-[#17202a]"
-                >
-                  {group.title}
-                </h3>
-                <div className="grid gap-2 sm:grid-cols-3">
+              <section key={group.id} aria-labelledby={`regression-${group.id}-title`} className="flex min-w-[260px] flex-1 flex-col gap-3">
+                <h3 id={`regression-${group.id}-title`} className="gb-section-title">{group.title}</h3>
+                <dl className="m-0 grid grid-cols-3 gap-x-6">
                   {group.items.map((item) => (
-                    <div key={item.label} className={`rounded-xl border p-3 ${summaryToneClass[item.tone]}`}>
-                      <div className="text-[10px] font-bold text-[#697586]">{item.label}</div>
-                      <div className="mt-1 text-xl font-black text-[#17202a]">{item.value}</div>
+                    <div key={item.label} className="flex flex-col gap-1 border-t border-line pt-3">
+                      <dt className="text-[13px] text-sub">{item.label}</dt>
+                      <dd className={`gb-num m-0 text-[28px] leading-none ${item.tone === 'regressed' && item.value > 0 ? 'text-fail' : 'text-ink'}`}>{item.value}</dd>
                     </div>
                   ))}
-                </div>
-                {group.description && (
-                  <p className="mt-2 text-[10px] leading-relaxed text-[#697586]">
-                    {group.description}
-                  </p>
-                )}
+                </dl>
+                {group.description && <p className="m-0 text-xs leading-relaxed text-sub">{group.description}</p>}
               </section>
             ))}
+          </div>
 
-            {distribution && <figure>
-              <figcaption className="mb-2 text-xs font-extrabold text-[#17202a]">전체 결과 분포</figcaption>
-              <div
-                role="img"
-                aria-label={`전체 ${comparison.totalCases}건 중 악화 ${comparison.regressedCount}건, 개선 ${comparison.improvedCount}건, 변화 없음 ${comparison.unchangedCount}건, 비교 불가 ${comparison.notComparableCount}건${distribution.unaccountedCases > 0 ? `, 기타 ${distribution.unaccountedCases}건` : ''}`}
-                className="flex h-3 w-full overflow-hidden rounded-full bg-[#e9edf1]"
-              >
-                {distribution.segments.filter((segment) => segment.value > 0).map((segment) => (
-                  <span
-                    key={segment.label}
-                    className={`shrink-0 ${distributionToneClass[segment.tone]}`}
-                    style={{ width: `${segment.widthPercent}%`, minWidth: '0.375rem' }}
-                    title={`${segment.label} ${segment.value}건`}
+          <section aria-labelledby="regression-items-title" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 id="regression-items-title" className="gb-section-title">Snapshot 비교 결과</h3>
+              <div className="flex flex-wrap items-center gap-5 text-[13px] text-ink">
+                <label className="inline-flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={changedOnly}
+                    onChange={(event) => setChangedOnly(event.target.checked)}
+                    className="h-4 w-4 accent-[var(--gb-accent)]"
                   />
-                ))}
+                  변화가 있는 케이스만 보기
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={includeNotComparable}
+                    onChange={(event) => setIncludeNotComparable(event.target.checked)}
+                    className="h-4 w-4 accent-[var(--gb-accent)]"
+                  />
+                  비교 불가 포함
+                </label>
               </div>
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                {distribution.segments
-                  .filter((segment) => segment.tone !== 'other' || segment.value > 0)
-                  .map((segment) => (
-                    <div key={segment.label} className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-[#4e5a68]">
-                      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${distributionToneClass[segment.tone]}`} />
-                      <span>{segment.label} {segment.value}</span>
-                    </div>
-                  ))}
-              </div>
-              {!distribution.matchesTotal && (
-                <p role="status" className="mt-2 text-[10px] font-semibold text-[#a15c00]">
-                  분류된 결과 {distribution.categorizedCases}건과 전체 {comparison.totalCases}건이 일치하지 않습니다.
-                </p>
-              )}
-            </figure>}
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-xs font-bold text-[#17202a]">Snapshot 비교 결과</div>
-            <div className="flex flex-wrap items-center gap-4">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#4e5a68]">
-                <input
-                  type="checkbox"
-                  checked={changedOnly}
-                  onChange={(event) => setChangedOnly(event.target.checked)}
-                  className="accent-[#1a7f5a]"
-                />
-                변화가 있는 케이스만 보기
-              </label>
-              <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#4e5a68]">
-                <input
-                  type="checkbox"
-                  checked={includeNotComparable}
-                  onChange={(event) => setIncludeNotComparable(event.target.checked)}
-                  className="accent-[#1a7f5a]"
-                />
-                비교 불가 포함
-              </label>
             </div>
-          </div>
 
-          <div className="overflow-x-auto rounded-xl border border-[#e5e9ee]">
-            <table className="min-w-[850px] w-full text-left text-xs">
-              <thead className="bg-[#f8f9fa] text-[#697586]">
-                <tr>
-                  <th className="px-4 py-3 font-bold">테스트 케이스</th>
-                  <th className="px-3 py-3 font-bold">기대 동작</th>
-                  <th className="px-3 py-3 font-bold">과거 동작</th>
-                  <th className="px-3 py-3 font-bold">현재 동작</th>
-                  <th className="px-3 py-3 font-bold">변화</th>
-                  <th className="px-3 py-3 font-bold">비교 가능 여부</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e5e9ee]">
-                {visibleItems.map((item) => (
-                  <tr key={item.snapshotId} className="align-top">
-                    <td className="px-4 py-3">
-                      <div className="font-bold text-[#17202a]">{item.name}</div>
-                      <div className="mt-1 max-w-[360px] truncate text-[10px] text-[#697586]" title={item.input}>{item.input}</div>
-                    </td>
-                    <td className="px-3 py-3 font-bold"><ActionCode value={item.expectedAction} /></td>
-                    <td className="px-3 py-3 font-bold"><OptionalActionValue value={item.comparisonVerdict} /></td>
-                    <td className="px-3 py-3 font-bold"><OptionalActionValue value={item.currentVerdict} /></td>
-                    <td className="px-3 py-3">
-                      <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-extrabold ${changeTypeClass(item.changeType)}`}>
-                        {regressionChangeTypeLabel(item.changeType)}
-                      </span>
-                    </td>
-                    <td className="px-3 py-3 text-[#4e5a68]">{item.comparabilityStatus === 'COMPARABLE' ? '비교 가능' : '비교 불가'}</td>
-                  </tr>
-                ))}
-                {visibleItems.length === 0 && (
+            <div className="overflow-x-auto rounded-lg border border-line bg-panel">
+              <table className="w-full min-w-[820px] text-left text-sm">
+                <thead className="border-b border-line text-xs text-sub">
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-xs text-[#697586]">
-                      현재 필터에 표시할 비교 결과가 없습니다.
-                    </td>
+                    <th scope="col" className="px-4 py-3 font-normal">테스트 케이스</th>
+                    <th scope="col" className="px-3 py-3 font-normal">기대 동작</th>
+                    <th scope="col" className="px-3 py-3 font-normal">과거 동작</th>
+                    <th scope="col" className="px-3 py-3 font-normal">현재 동작</th>
+                    <th scope="col" className="px-3 py-3 font-normal">변화</th>
+                    <th scope="col" className="px-3 py-3 font-normal">비교 가능 여부</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {visibleItems.map((item) => {
+                    const mark = changeTypeMark(item.changeType);
+                    return (
+                      <tr key={item.snapshotId} className="align-top">
+                        <td className="px-4 py-3.5">
+                          <div className="font-medium text-ink">{item.name}</div>
+                          <div className="mt-0.5 max-w-[360px] truncate text-xs text-sub" title={item.input}>{item.input}</div>
+                        </td>
+                        <td className="px-3 py-3.5"><ActionCode value={item.expectedAction} /></td>
+                        <td className="px-3 py-3.5"><OptionalActionValue value={item.comparisonVerdict} /></td>
+                        <td className="px-3 py-3.5"><OptionalActionValue value={item.currentVerdict} /></td>
+                        <td className="px-3 py-3.5">
+                          <StatusMark shape={mark.shape} tone={mark.tone} emphasize={mark.emphasize} label={regressionChangeTypeLabel(item.changeType)} />
+                        </td>
+                        <td className="px-3 py-3.5 text-sub">{item.comparabilityStatus === 'COMPARABLE' ? '비교 가능' : '비교 불가'}</td>
+                      </tr>
+                    );
+                  })}
+                  {visibleItems.length === 0 && (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-8 text-center text-sub">
+                        현재 필터에 표시할 비교 결과가 없습니다.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
       )}
     </section>

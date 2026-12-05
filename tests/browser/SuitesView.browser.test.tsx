@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
+import { StrictMode } from 'react';
 import { render } from 'vitest-browser-react';
 import { SuitesView } from '../../src/components/views/SuitesView';
 import { apiFailure, apiSuccess, deferred, installApiStub } from './support/apiStub';
@@ -47,6 +48,21 @@ const testCaseList = (totalElements = 1) => ({
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+test('the first Suite opens beside the list on first load, also under StrictMode', async () => {
+  installApiStub((request) => {
+    if (request.method === 'GET' && request.url.pathname.endsWith('/test-suites')) return apiSuccess(suiteList(1));
+    if (request.method === 'GET' && request.url.pathname.endsWith('/test-suites/7/test-cases')) return apiSuccess(testCaseList(1));
+    throw new Error(`Unexpected API request: ${request.method} ${request.url.pathname}`);
+  });
+
+  const screen = await render(<StrictMode><SuitesView onNotify={vi.fn()} /></StrictMode>);
+  await expect.element(screen.getByRole('heading', { level: 2, name: '동기화 스위트' })).toBeVisible();
+  await expect.element(screen.getByRole('button', { name: /동기화 스위트/, pressed: true })).toBeVisible();
+
+  await screen.getByRole('button', { name: '테스트 스위트 상세 닫기' }).click();
+  await expect.element(screen.getByRole('heading', { level: 2, name: '동기화 스위트' })).not.toBeInTheDocument();
 });
 
 test('successful TestCase mutations update the Suite card immediately and revalidate it', async () => {
@@ -181,7 +197,7 @@ test('a failed Suite revalidation keeps the confirmed count and offers a retry',
 
   await expect.element(screen.getByText('최신 데이터를 불러오지 못해 이전 데이터를 표시합니다.')).toBeVisible();
   await expect.element(cardCount).toHaveTextContent('2');
-  await screen.getByRole('button', { name: '닫기', exact: true }).click();
+  await screen.getByRole('button', { name: '테스트 스위트 상세 닫기' }).click();
   await screen.getByRole('button', { name: '다시 시도' }).click();
   await expect.poll(() => requests.filter(({ method, url }) => method === 'GET' && url.pathname.endsWith('/test-suites')).length).toBe(3);
   await expect.element(cardCount).toHaveTextContent('2');

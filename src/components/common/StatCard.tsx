@@ -1,27 +1,16 @@
 import React from 'react';
 import type { StatItem } from '../../types';
 
-export const StatCard: React.FC<StatItem> = ({ label, value, note, deltaUp, color, tintBg = '#eef1f4' }) => {
-  return (
-    <article className="relative overflow-hidden bg-white border border-[#e5e9ee] rounded-2xl p-5 min-h-[135px] shadow-[0_3px_15px_rgba(17,31,44,0.025)]">
-      {/* Decorative background circle */}
-      <div
-        className="absolute -right-6 -bottom-8 w-24 h-24 rounded-full pointer-events-none"
-        style={{ backgroundColor: tintBg }}
-      />
-      <div className="relative z-10">
-        <div className="text-[#697586] font-bold text-xs">{label}</div>
-        <div
-          className="mt-4 text-[31px] font-extrabold tracking-tight leading-none"
-          style={{ color: color || '#17202a' }}
-        >
-          {value}
-        </div>
-        <div className="text-[#697586] text-[11px] mt-2 flex items-center gap-1">
-          {deltaUp && <span className="text-[#1a7f5a] font-bold">▲</span>}
-          {note}
-        </div>
-      </div>
-    </article>
-  );
-};
+/**
+ * 큰 숫자 하나와 이름표. 배경 상자 없이 숫자 크기로 위계를 만든다.
+ * tone이 fail이면 확인이 필요한 수치로 강조한다.
+ */
+export const StatCard: React.FC<StatItem> = ({ label, value, note, tone }) => (
+  <div>
+    <dt className="text-xs text-sub">{label}</dt>
+    <dd className={`gb-num m-0 mt-1 text-[44px] font-medium leading-none tracking-tight ${tone === 'fail' ? 'text-fail' : 'text-ink'}`}>
+      {value}
+    </dd>
+    {note && <dd className="m-0 mt-2 text-xs text-sub">{note}</dd>}
+  </div>
+);

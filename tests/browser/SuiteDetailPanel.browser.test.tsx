@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { render } from 'vitest-browser-react';
-import { SuiteDetailModal } from '../../src/components/common/SuiteDetailModal';
+import { SuiteDetailPanel } from '../../src/components/common/SuiteDetailPanel';
 import type { TestCase, TestSuite } from '../../src/types';
 import {
   apiFailure,
@@ -29,8 +29,6 @@ const suite: TestSuite = {
   passRate: '100%',
   lastRun: '없음',
   status: '활성',
-  icon: 'S',
-  tintBg: '#eef1f4',
 };
 
 const listResponse = (testCase: TestCase = originalCase, totalPages = 1) => ({
@@ -56,7 +54,7 @@ const listResponse = (testCase: TestCase = originalCase, totalPages = 1) => ({
 });
 
 const renderSuite = () => render(
-  <SuiteDetailModal
+  <SuiteDetailPanel
     suite={suite}
     onClose={vi.fn()}
     onDeleted={vi.fn()}
@@ -204,7 +202,7 @@ test('suite deletion keeps the confirmation open after failure and retries the s
   });
 
   const screen = await render(
-    <SuiteDetailModal
+    <SuiteDetailPanel
       suite={suite}
       onClose={vi.fn()}
       onDeleted={onDeleted}
@@ -234,13 +232,12 @@ test('mobile pagination stays horizontal and follows the visual focus order', as
   const previous = screen.getByRole('button', { name: '이전' });
   const next = screen.getByRole('button', { name: '다음' });
   const deleteButton = screen.getByRole('button', { name: '스위트 삭제' });
-  const closeButton = screen.getByRole('button', { name: '닫기', exact: true });
-  const headerCloseButton = screen.getByRole('button', { name: '테스트 스위트 상세 창 닫기' });
   await expect.element(next).toBeVisible();
   await expect.element(next).toBeEnabled();
   await expect.element(deleteButton).toBeEnabled();
-  // Wait for the dialog's requestAnimationFrame-based initial focus before testing manual Tab order.
-  await expect.poll(() => document.activeElement).toBe(headerCloseButton.element());
+  // 목록 옆 패널은 열릴 때 focus를 가져가지 않는다.
+  expect(document.activeElement).toBe(document.body);
+  await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
 
   for (const direction of [previous, next]) {
     const element = direction.element();
@@ -253,8 +250,7 @@ test('mobile pagination stays horizontal and follows the visual focus order', as
   await expect.poll(() => document.activeElement).toBe(next.element());
   await userEvent.tab();
   await expect.poll(() => document.activeElement).toBe(deleteButton.element());
-  await userEvent.tab();
-  await expect.poll(() => document.activeElement).toBe(closeButton.element());
+  expect(deleteButton.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(next.element().getBoundingClientRect().top);
 });
 
 test('case list pagination recovers when deletion makes the requested last page invalid', async () => {
@@ -328,7 +324,7 @@ test('bulk creation previews editable rows, deduplicates retries and reloads the
   });
 
   const screen = await render(
-    <SuiteDetailModal
+    <SuiteDetailPanel
       suite={suite}
       onClose={vi.fn()}
       onDeleted={vi.fn()}
