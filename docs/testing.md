@@ -2,9 +2,9 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-12-10
+> Last reviewed: 2026-12-11
 > Canonical source: GitHub repository (`package.json`, test configuration and tests)
-> Scope: GitHub Issues #111, #113, #31
+> Scope: GitHub Issues #111, #113, #31, #39
 
 ## 1. 선택한 구성
 
@@ -118,3 +118,19 @@ stub handler는 예상하지 않은 요청을 명시적으로 실패시켜야 �
 `scripts/runtime-config.test.mjs`는 `/config.json`의 정상 값, 키별 누락·타입 오류·빈 문자열, 모르는 키 무시, 404·기타 HTTP 오류·네트워크 오류·JSON 오류를 검증한다.
 
 `RuntimeConfig.browser.test.tsx`는 설정을 읽지 못하면 원인을 담은 alert만 표시하고 API를 호출하지 않는지, `demo` mode에서만 DEMO banner가 보이는지, 요청이 설정의 `apiBaseUrl`로 가는지 확인한다.
+
+## 10. demo mode 사례
+
+demo fixture adapter는 Node test가 Vite의 SSR module loader로 불러와 검증한다.
+
+| 파일 | 확인하는 것 |
+| --- | --- |
+| `scripts/demo-contract.test.mjs` | 모든 operation의 fixture 응답이 OpenAPI 사본의 schema와 맞는지 |
+| `scripts/demo-coverage.test.mjs` | [coverage 표](../src/demo/README.md)의 유형마다 fixture가 있는지 |
+| `scripts/demo-session.test.mjs` | 쓰기 결과가 조회에 반영되고, 새 Run이 시간표대로 상태가 바뀌는지 |
+| `scripts/demo-errors.test.mjs` | 의도적 오류의 status·code, 모르는 요청, api mode가 demo를 부르지 않는지 |
+| `scripts/demo-bundle.test.mjs` | build의 초기 chunk에 demo 코드와 fixture가 없는지 |
+
+`scripts/support/openapi.mjs`는 새 dependency 없이 OpenAPI 사본을 읽는 test 전용 도구다. 지원하지 않는 schema keyword를 만나면 통과시키지 않고 실패한다.
+
+`DemoMode.browser.test.tsx`는 대표 흐름만 확인한다. 목록에서 상세 이동, 실행 생성부터 진행·완료, 생성·네트워크·일시·404 오류 표시이며, 이 동안 `fetch`를 부르면 실패하도록 stub한다.
