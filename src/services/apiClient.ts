@@ -1,4 +1,4 @@
-import { runtimeConfig } from '../config/runtimeConfig';
+import { getRuntimeConfig } from '../config/runtimeConfig';
 
 // 백엔드 공통 API Response Envelope 타입 정의
 export interface ApiResponseEnvelope<T> {
@@ -63,9 +63,6 @@ export function presentApiError(error: unknown, fallbackMessage: string): ApiErr
   };
 }
 
-// 백엔드 API 기본 URL (개발 환경 proxy 또는 환경변수)
-const API_BASE_URL = runtimeConfig.apiBaseUrl;
-
 /**
  * 백엔드 REST API를 호출하고 Envelope를 자동으로 언래핑(Unwrap)해주는 공통 fetch 함수.
  *
@@ -76,7 +73,7 @@ export async function apiRequest<T>(
   endpoint: string,
   options?: RequestInit,
 ): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint}`;
+  const url = `${getRuntimeConfig().apiBaseUrl}${endpoint}`;
 
   const defaultHeaders: HeadersInit = {
     'Content-Type': 'application/json',
