@@ -2,7 +2,7 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-12-04
+> Last reviewed: 2026-12-10
 > Canonical source: GitHub repository (`package.json`, test configuration and tests)
 > Scope: GitHub Issues #111, #113, #31
 
@@ -77,6 +77,8 @@ const { requests } = installApiStub((request) => {
 
 stub handler는 예상하지 않은 요청을 명시적으로 실패시켜야 한다. mutation 검증은 `requests`에 기록된 method, URL과 body를 확인한다. pending Promise를 직접 제어하면 저장 중 중복 제출과 loading 상태를 sleep 없이 재현할 수 있다.
 
+컴포넌트를 직접 렌더링하는 테스트를 위해 `tests/browser/setup.ts`가 `api` mode의 실행 설정을 미리 넣는다. 설정 조회 자체를 검증하는 테스트는 `startApp`을 호출하고 `/config.json` 응답을 stub한다.
+
 각 테스트가 끝나면 공통 `afterEach`에서 mock과 stubbed global을 복원해 다른 테스트로 상태가 새지 않게 한다.
 
 ## 6. 첫 대표 사례
@@ -110,3 +112,9 @@ stub handler는 예상하지 않은 요청을 명시적으로 실패시켜야 �
 `DashboardView.browser.test.tsx`는 첫 줄 문장이 서버 Gate status의 FAIL 수를 쓰는지, 실패 이유가 metric `passed` 값을 따르는지, 실제 empty와 조회 오류를 구분하고 오류 때 demo data로 대체하지 않는지 검증한다.
 
 `SuitesView.browser.test.tsx`는 처음 목록을 받았을 때 `StrictMode`에서도 첫 Suite 패널이 열리고 닫은 뒤 다시 열리지 않는지 확인한다. `ResultDetailView.browser.test.tsx`는 Snapshot 결과 패널을 열 때 패널 제목으로 focus가 가고 Escape로 닫으면 `보기` button으로 돌아오는지 확인한다.
+
+## 9. 실행 설정 사례
+
+`scripts/runtime-config.test.mjs`는 `/config.json`의 정상 값, 키별 누락·타입 오류·빈 문자열, 모르는 키 무시, 404·기타 HTTP 오류·네트워크 오류·JSON 오류를 검증한다.
+
+`RuntimeConfig.browser.test.tsx`는 설정을 읽지 못하면 원인을 담은 alert만 표시하고 API를 호출하지 않는지, `demo` mode에서만 DEMO banner가 보이는지, 요청이 설정의 `apiBaseUrl`로 가는지 확인한다.

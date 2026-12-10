@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import ts from 'typescript';
+
+const source = readFileSync(new URL('../src/config/runtimeConfig.ts', import.meta.url), 'utf8');
+const { outputText } = ts.transpileModule(source, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023 },
+});
+const { RuntimeConfigError, fetchRuntimeConfig, parseRuntimeConfig } = await import(
+  `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`
+);
+
+const valid = { dataMode: 'api', apiBaseUrl: '/api/v1', environment: 'dev' };
+const configError = pattern => error => {
+  assert.ok(error instanceof RuntimeConfigError);
+  assert.match(error.message, pattern);
+  return true;
+};
+const respond = (t, body, init) => t.mock.method(globalThis, 'fetch', async () => new Response(body, init));
+
+test('accepts both data modes', () => {
+  assert.deepEqual(parseRuntimeConfig(valid), valid);
+  assert.deepEqual(parseRuntimeConfig({ ...valid, dataMode: 'demo' }), { ...valid, dataMode: 'demo' });
+});
+
+test('ignores unknown keys', () => {
+  assert.deepEqual(parseRuntimeConfig({ ...valid, extra: true }), valid);
+});
+
+test('the example file satisfies the contract', () => {
+  const example = JSON.parse(readFileSync(new URL('../config.example.json', import.meta.url), 'utf8'));
+  assert.deepEqual(parseRuntimeConfig(example), example);
+});
+
+for (const key of ['dataMode', 'apiBaseUrl', 'environment']) {
+  test(`rejects a missing ${key}`, () => {
+    const incomplete = { ...valid };
+    delete incomplete[key];
+    assert.throws(() => parseRuntimeConfig(incomplete), configError(new RegExp(key)));
+  });
+
+  test(`rejects a ${key} of the wrong type or an empty one`, () => {
+    for (const value of [null, 1, true, {}, [], '', '   ']) {
+      assert.throws(() => parseRuntimeConfig({ ...valid, [key]: value }), configError(new RegExp(key)));
+    }
+  });
+}
+
+test('rejects a data mode outside api and demo', () => {
+  for (const dataMode of ['API', 'Demo', 'mock']) {
+    assert.throws(() => parseRuntimeConfig({ ...valid, dataMode }), configError(/dataMode/));
+  }
+});
+
+test('rejects a top-level value that is not an object', () => {
+  for (const value of [null, 'api', 1, [valid]]) {
+    assert.throws(() => parseRuntimeConfig(value), configError(/JSON 객체/));
+  }
+});
+
+test('fetches /config.json without using the HTTP cache', async t => {
+  const fetchMock = respond(t, JSON.stringify(valid));
+  assert.deepEqual(await fetchRuntimeConfig(), valid);
+  assert.equal(fetchMock.mock.callCount(), 1);
+  const [url, options] = fetchMock.mock.calls[0].arguments;
+  assert.equal(url, '/config.json');
+  assert.equal(options.cache, 'no-store');
+});
+
+test('reports a missing file', async t => {
+  respond(t, 'Not Found', { status: 404 });
+  await assert.rejects(fetchRuntimeConfig(), configError(/파일이 없습니다.*404/));
+});
+
+test('reports other HTTP failures with the status', async t => {
+  respond(t, JSON.stringify(valid), { status: 500 });
+  await assert.rejects(fetchRuntimeConfig(), configError(/HTTP 500/));
+});
+
+test('reports a network failure', async t => {
+  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Failed to fetch'); });
+  await assert.rejects(fetchRuntimeConfig(), configError(/네트워크 오류/));
+});
+
+test('reports a body that is not JSON', async t => {
+  respond(t, '<!doctype html>');
+  await assert.rejects(fetchRuntimeConfig(), configError(/JSON으로 해석할 수 없습니다/));
+});
+
+test('reports a JSON body that breaks the contract', async t => {
+  respond(t, JSON.stringify({ ...valid, apiBaseUrl: '' }));
+  await assert.rejects(fetchRuntimeConfig(), configError(/apiBaseUrl/));
+});

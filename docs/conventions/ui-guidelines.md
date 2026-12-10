@@ -2,7 +2,7 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-12-04
+> Last reviewed: 2026-12-10
 > Canonical source: GitHub repository (`src/components/`, `src/hooks/`, `tests/browser/`)
 > Scope: GitHub Issues #35, #62, #86, #31
 > Canonical API: [`../api/openapi.yaml`](../api/openapi.yaml) (`APPROVED`)
@@ -34,6 +34,7 @@
 | modal | Suite 생성과 삭제 확인에 공통 focus trap, Escape, trigger 복귀와 layer 정책 | native widget과 입력 손실 정책 지속 검증 |
 | 옆 패널 | Suite TestCase 관리, 실행 이력 요약, Snapshot 결과 상세를 목록 옆 비모달 영역으로 표시 | 좁은 화면에서는 목록 아래로 이어 붙음 |
 | demo mode | 상단 banner | 현재 별도 fixture data source는 제공하지 않음 |
+| 실행 설정 오류 | 원인 메시지를 담은 `role="alert"` 전체 화면 | 설정을 고친 뒤 새로고침해야 함 |
 
 ### 2.1 시각 체계 (`Current behavior`)
 

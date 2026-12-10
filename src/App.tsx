@@ -8,7 +8,7 @@ import { RunsView } from './components/views/RunsView';
 import { ResultDetailView } from './components/views/ResultDetailView';
 import { RegressionSummaryEntry } from './components/views/RegressionSummaryEntry';
 import { RegressionDetailView } from './components/views/RegressionDetailView';
-import { runtimeConfig } from './config/runtimeConfig';
+import { getRuntimeConfig } from './config/runtimeConfig';
 import { LAYER_CLASS } from './config/layers';
 import {
   parseRoute,
@@ -115,7 +115,7 @@ export function App() {
       />
 
       <main className="mx-auto w-full max-w-[1360px] px-4 pb-16 pt-6 sm:px-10 sm:pt-8">
-        {runtimeConfig.dataMode === 'demo' && (
+        {getRuntimeConfig().dataMode === 'demo' && (
           <div className="mb-5 flex items-center gap-2.5 rounded-md bg-warn-soft px-4 py-3 text-sm font-medium text-ink">
             <span aria-hidden="true" className="h-[9px] w-[9px] shrink-0 border-2 border-warn" />
             DEMO 데이터 모드입니다. 화면의 데모·정적 정보는 실제 API 결과가 아닙니다.
