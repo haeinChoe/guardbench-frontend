@@ -63,7 +63,7 @@ Dashboard
 
 ## API 데이터와 Demo 데이터를 분리
 
-Frontend는 실제 API 요청과 demo mode 표시를 구분합니다. 현재 `demo` 설정은 UI에 DEMO banner를 표시하지만 fixture 기반 data adapter는 구현되어 있지 않아 화면 데이터 요청은 여전히 API service를 사용합니다.
+Frontend는 실제 API를 쓰는 `api` 모드와 fixture를 쓰는 `demo` 모드를 설정으로 명시합니다.
 
 데이터 모드와 API 주소는 앱이 시작할 때 읽는 `/config.json`이 정합니다. 같은 빌드를 설정만 바꿔 배포할 수 있습니다.
 
@@ -83,11 +83,18 @@ Frontend는 실제 API 요청과 demo mode 표시를 구분합니다. 현재 `de
 
 파일이 없거나 형식이 틀리면 기본값으로 대체하지 않고 원인을 알리는 오류 화면을 표시합니다. 브라우저에 그대로 공개되는 파일이므로 비밀값을 넣지 않습니다.
 
-API 모드에서는 Backend 오류를 임의의 성공 데이터로 대체하지 않습니다.
+API 모드에서는 Backend 오류를 demo/mock 성공 응답으로 대체하지 않습니다.
 
-demo mode 표시를 켜려면 `dataMode`를 `demo`로 지정합니다. 이 설정은 별도 demo data를 공급하지 않습니다.
+### Demo 모드
 
-API 오류를 demo/mock 성공 응답으로 대체하지 않습니다. 사용 가능한 fixture 기반 demo experience가 필요하면 별도 adapter 구현과 Issue 승인이 필요합니다.
+`dataMode`를 `demo`로 지정하면 Backend 없이 목록, 상세, 회귀 비교, 실행 진행, 생성·수정·삭제와 오류 화면을 확인할 수 있습니다. 화면에는 DEMO banner가 표시되고, 변경한 내용은 새로고침하면 처음으로 돌아갑니다.
+
+```bash
+echo '{"dataMode":"demo","apiBaseUrl":"/api/v1","environment":"local"}' > public/config.json
+npm run dev
+```
+
+어떤 항목이 어떤 상태와 오류를 보여 주는지는 [demo fixture 안내](src/demo/README.md)에 있습니다.
 
 ---
 

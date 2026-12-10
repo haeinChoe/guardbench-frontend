@@ -2,9 +2,9 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-12-10
+> Last reviewed: 2026-12-11
 > Canonical source: GitHub repository (`src/services/`, `src/types/`, `src/components/views/`)
-> Scope: GitHub Issues #32, #62, #72, #86
+> Scope: GitHub Issues #32, #62, #72, #86, #39
 > Canonical API: [`../api/openapi.yaml`](../api/openapi.yaml) (`APPROVED`)
 
 이 문서는 현재 구현에서 확인한 Frontend API 소비 계약을 정의한다. 제안은 `DRAFT`로 표시하고 승인된 규칙과 구분한다. API endpoint, schema, enum, validation과 오류 code의 소유자는 Backend OpenAPI다. 이 문서는 schema를 다시 정의하지 않고 DTO를 화면 상태로 변환하는 원칙과 사용자 표현 책임만 소유한다.
@@ -196,10 +196,10 @@ JSON 성공 응답은 공통 envelope의 `httpStatus`, `message`, `data`를 사�
 
 ### 4.7 실제 API와 mock 경계
 
-- data mode는 `/config.json`의 `dataMode`가 `api` 또는 `demo`로 명시하며 기본값은 없다. `demo` 설정은 현재 App의 banner만 바꾸며 data adapter를 전환하지 않는다.
-- 현재 services는 두 설정 모두 API를 호출한다. API 실패 또는 성공한 빈 결과를 mock 성공으로 대체하지 않는다.
-- `tests/browser/support/apiStub.ts`는 browser component test에서만 fetch를 대체한다. stub response는 실제 API 동작이나 계약 검증을 대신하지 않는다.
-- fixture 기반 사용자용 demo adapter는 현재 구현되어 있지 않다. 이를 추가하려면 별도 Issue에서 data source, UI 표시, production 허용 경계를 승인한다.
+- data mode는 `/config.json`의 `dataMode`가 `api` 또는 `demo`로 명시하며 기본값은 없다.
+- 분기는 `apiRequest()` 한 곳에 있다. `demo`이면 `fetch` 대신 `src/demo/`의 adapter를 동적 import해 같은 envelope와 HTTP status의 `Response`를 받는다. services와 화면 코드는 두 mode에서 같다.
+- `api` mode는 demo 코드를 호출하지 않는다. API 실패 또는 성공한 빈 결과를 mock 성공으로 대체하지 않는다.
+- demo fixture와 `tests/browser/support/apiStub.ts`의 stub response는 실제 API 동작이나 계약 검증을 대신하지 않는다. 범위와 경계는 [ADR 0005](../decisions/0005-demo-data-source.md)를 따른다.
 
 timeout, 공통 자동 재시도, 인증·권한 오류 UX, runtime schema validation과 cache 정책은 OpenAPI가 정하지 않는다. 신규 동작을 도입하려면 Frontend Issue에서 승인한다.
 

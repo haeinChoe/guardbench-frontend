@@ -68,27 +68,35 @@ export function presentApiError(error: unknown, fallbackMessage: string): ApiErr
  *
  * - 204 No Content: body가 없으므로 JSON 파싱을 건너뛰고 undefined를 반환합니다.
  * - 에러 응답: 서버의 ErrorDetail.code를 포함한 ApiError를 throw합니다.
+ * - dataMode "demo": fetch 대신 demo adapter에서 Response를 받습니다. 이후 해석 과정은 같습니다.
  */
 export async function apiRequest<T>(
   endpoint: string,
   options?: RequestInit,
 ): Promise<T> {
-  const url = `${getRuntimeConfig().apiBaseUrl}${endpoint}`;
+  const { apiBaseUrl, dataMode } = getRuntimeConfig();
 
   const defaultHeaders: HeadersInit = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
   };
+  const init: RequestInit = {
+    ...options,
+    headers: {
+      ...defaultHeaders,
+      ...options?.headers,
+    },
+  };
 
   let response: Response;
   try {
-    response = await fetch(url, {
-      ...options,
-      headers: {
-        ...defaultHeaders,
-        ...options?.headers,
-      },
-    });
+    if (dataMode === 'demo') {
+      // demo 코드와 fixture는 api mode의 초기 번들에 넣지 않는다.
+      const { handleDemoRequest } = await import('../demo/adapter');
+      response = await handleDemoRequest(endpoint, init);
+    } else {
+      response = await fetch(`${apiBaseUrl}${endpoint}`, init);
+    }
   } catch (error) {
     throw new ApiError(
       error instanceof Error ? error.message : '서버에 연결할 수 없습니다.',

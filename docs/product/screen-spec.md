@@ -2,7 +2,7 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-12-10
+> Last reviewed: 2026-12-11
 > Canonical source: GitHub repository (`src/routing/`, `src/components/views/`)
 > Scope: GitHub Issues #33, #62, #72, #86, #31
 > Canonical API: [`../api/openapi.yaml`](../api/openapi.yaml) (`APPROVED`)
@@ -25,7 +25,7 @@
 
 ### 실행 설정 확인
 
-앱은 화면을 그리기 전에 `/config.json`을 한 번 읽는다. 파일 없음, 네트워크 오류, JSON 오류 또는 형식 오류가 있으면 header와 화면 대신 원인 메시지를 담은 `role="alert"` 오류 화면을 표시하고 API를 호출하지 않는다. `dataMode`가 `demo`이면 모든 화면 위에 DEMO banner를 표시한다. (`Current behavior`)
+앱은 화면을 그리기 전에 `/config.json`을 한 번 읽는다. 파일 없음, 네트워크 오류, JSON 오류 또는 형식 오류가 있으면 header와 화면 대신 원인 메시지를 담은 `role="alert"` 오류 화면을 표시하고 API를 호출하지 않는다. `dataMode`가 `demo`이면 모든 화면 위에 DEMO banner를 표시하고, 화면 data는 API 대신 [demo fixture adapter](../../src/demo/README.md)에서 받는다. (`Current behavior`)
 
 ### 화면 목록
 
