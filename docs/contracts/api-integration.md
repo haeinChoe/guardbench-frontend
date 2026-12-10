@@ -2,7 +2,7 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-09-25
+> Last reviewed: 2026-12-10
 > Canonical source: GitHub repository (`src/services/`, `src/types/`, `src/components/views/`)
 > Scope: GitHub Issues #32, #62, #72, #86
 > Canonical API: [`../api/openapi.yaml`](../api/openapi.yaml) (`APPROVED`)
@@ -152,7 +152,7 @@ JSON 성공 응답은 공통 envelope의 `httpStatus`, `message`, `data`를 사�
 
 현재 `apiClient`는 다음을 수행한다. (`Current behavior`)
 
-- `VITE_API_BASE_URL` 또는 `/api/v1`을 base URL로 사용한다.
+- 실행 설정 `/config.json`의 `apiBaseUrl`을 base URL로 사용한다.
 - JSON을 parse하고 `httpStatus` 존재 여부를 최소 검증한다.
 - 성공 시 `data`를 반환한다.
 - `204 No Content`는 JSON parsing 없이 `undefined`를 반환한다.
@@ -196,7 +196,7 @@ JSON 성공 응답은 공통 envelope의 `httpStatus`, `message`, `data`를 사�
 
 ### 4.7 실제 API와 mock 경계
 
-- `VITE_DATA_MODE` 기본값은 `api`다. `demo` 설정은 현재 App의 banner만 바꾸며 data adapter를 전환하지 않는다.
+- data mode는 `/config.json`의 `dataMode`가 `api` 또는 `demo`로 명시하며 기본값은 없다. `demo` 설정은 현재 App의 banner만 바꾸며 data adapter를 전환하지 않는다.
 - 현재 services는 두 설정 모두 API를 호출한다. API 실패 또는 성공한 빈 결과를 mock 성공으로 대체하지 않는다.
 - `tests/browser/support/apiStub.ts`는 browser component test에서만 fetch를 대체한다. stub response는 실제 API 동작이나 계약 검증을 대신하지 않는다.
 - fixture 기반 사용자용 demo adapter는 현재 구현되어 있지 않다. 이를 추가하려면 별도 Issue에서 data source, UI 표시, production 허용 경계를 승인한다.

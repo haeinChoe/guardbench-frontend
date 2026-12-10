@@ -2,7 +2,7 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-12-04
+> Last reviewed: 2026-12-10
 > Canonical source: GitHub repository (`src/`)
 > Scope: GitHub Issues #34, #62, #86, #111, #113, #31
 > #86 갱신: 단일 Target 생성 계약과 결과·회귀 화면의 평가 정책 metadata 제거를 반영한다.
@@ -19,7 +19,9 @@ API 요청·응답의 의미와 우선순위는 OpenAPI를 최우선으로 하�
 ```mermaid
 flowchart TD
     Browser --> Main[src/main.tsx]
-    Main --> App[src/App.tsx]
+    Main --> Start[src/startApp.tsx]
+    Start --> Config[/"/config.json"/]
+    Start --> App[src/App.tsx]
     App --> Layout[layout]
     App --> Views[views]
     Views --> Common[common components]
@@ -35,7 +37,7 @@ Views와 data-aware modal은 API service를 직접 호출할 수 있고 polling/
 
 ## 2. 현재 구조 (`Current behavior`)
 
-- `main.tsx`가 React `StrictMode` 아래 `App`을 렌더링한다.
+- `main.tsx`가 `startApp`을 호출한다. `startApp`은 실행 설정을 읽은 뒤 React `StrictMode` 아래 `App` 또는 설정 오류 화면을 렌더링한다.
 - `App`이 shell, 현재 view, 선택 Run ID와 toast를 소유한다. 테마는 `useTheme`이 `html[data-theme]`과 `localStorage`로 관리한다.
 - 별도 routing library, 전역 server-state 계층과 전역 React error boundary는 없다.
 - `views`와 data-aware modal이 API 호출, loading/error, DTO 변환과 사용자 표현을 함께 담당한다.
@@ -51,18 +53,20 @@ Views와 data-aware modal은 API service를 직접 호출할 수 있고 polling/
 ### 현재 (`Current behavior`)
 
 - Vite가 dev/build/preview를 담당하고 `tsc -b`가 build 전 TypeScript를 검사한다.
-- `runtimeConfig`는 `VITE_DATA_MODE`와 `VITE_API_BASE_URL`을 읽는다.
-- data mode 기본값은 `api`, base URL 기본값은 `/api/v1`이다.
+- `runtimeConfig`는 앱 시작 때 `/config.json`을 `cache: 'no-store'`로 한 번 조회해 `dataMode`(`api` 또는 `demo`), `apiBaseUrl`, `environment`를 검증한다. 모르는 키는 무시한다.
+- 세 값에는 기본값이 없다. 파일 없음, 네트워크 오류, JSON 오류와 형식 오류는 `App` 대신 `RuntimeConfigErrorScreen`을 표시한다.
+- `App`과 `apiClient`는 검증된 값을 `getRuntimeConfig()`로 읽는다.
+- `config.json`과 `version.json`은 배포 환경이 제공한다. `vite.config.ts`는 두 파일을 build 결과에서 제외한다. 로컬 개발은 `config.example.json`을 복사한 `public/config.json`을 쓴다.
 - Vite proxy 설정이 없어 상대 base URL의 실제 연결은 배포 환경에 의존한다.
 
 ### 현재 browser configuration rules
 
-- 브라우저 환경 변수에는 secret, provider credential과 내부 Evaluator 설정을 포함하지 않는다.
+- 브라우저에 공개되는 `config.json`에는 secret, provider credential과 내부 Evaluator 설정을 포함하지 않는다.
 - `demo` mode는 현재 banner만 바꾸며 API data source를 대체하지 않는다.
 - 개별 결과 목록은 Application Response를 포함하지 않는다. Snapshot 상세에서 사용하는 별도 detail API와 UI 상태는 아래 결과 경계를 따른다.
-- build-time 설정, 배포별 주입과 runtime 변경이 필요한 설정의 경계를 문서화한다.
+- 배포 환경마다 달라지는 값은 `config.json`에 두고 같은 build를 그대로 쓴다.
 
-fixture-backed demo adapter와 fail-fast 설정 처리는 구현되어 있지 않다.
+fixture-backed demo adapter는 구현되어 있지 않다.
 
 ## 4. Navigation과 화면 identity
 
@@ -286,7 +290,7 @@ comparability 규칙을 프론트에서 복제하거나 같은 Suite라는 이�
 
 ## 13. Demo, mock과 fixture
 
-- `runtimeConfig`는 `VITE_DATA_MODE`를 읽고 기본값을 `api`로 둔다. 현재 `demo` 선택은 App에 DEMO banner를 표시하지만 별도 demo adapter나 fixture data source를 선택하지 않는다.
+- data mode는 `config.json`의 `dataMode`가 명시한다. 현재 `demo` 선택은 App에 DEMO banner를 표시하지만 별도 demo adapter나 fixture data source를 선택하지 않는다.
 - API 화면은 여전히 API service를 호출하며 API 실패·empty를 mock 성공으로 대체하지 않는다.
 - Browser test의 API fixtures는 `tests/browser/support/apiStub.ts`에서 관리하고 실제 Backend contract를 대신하지 않는다.
 
@@ -332,6 +336,7 @@ src/
 ├─ types/
 ├─ utils/
 ├─ App.tsx
+├─ startApp.tsx
 └─ main.tsx
 ```
 
@@ -390,7 +395,7 @@ feature-based 폴더, query library와 generated API package 도입은 이 문�
 - [`../contracts/api-integration.md`](../contracts/api-integration.md)
 - [`../product/screen-spec.md`](../product/screen-spec.md)
 - [`../product/user-flows.md`](../product/user-flows.md)
-- `src/main.tsx`, `src/App.tsx`
+- `src/main.tsx`, `src/startApp.tsx`, `src/App.tsx`
 - `src/components/layout`, `src/components/views`, `src/components/common`
 - `src/config`, `src/routing`, `src/services`, `src/hooks`, `src/types`, `src/contracts`, `src/utils`
 - `package.json`, `vite.config.ts`, `tsconfig.app.json`
