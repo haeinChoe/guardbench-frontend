@@ -25,3 +25,4 @@
 | [0003](0003-server-owned-quality-gate.md) | `APPROVED` | Quality Gate 판정은 Backend가 소유하고 Frontend는 반환된 근거를 표시한다. |
 | [0004](0004-browser-component-testing.md) | `APPROVED` | UI component test는 Vitest Browser Mode와 Playwright Chromium을 사용한다. |
 | [0005](0005-demo-data-source.md) | `APPROVED` | demo mode는 `apiRequest` 경계의 fixture adapter로 API를 대신하며, 쓰기·진행 상태·예외 응답까지 흉내 낸다. |
+| [0006](0006-user-mode-selection.md) | `DRAFT` | 환경이 기본·허용 data mode를 정하고, 사용자는 허용 범위 안에서 모드를 고른다. |
