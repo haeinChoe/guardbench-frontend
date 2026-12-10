@@ -5,7 +5,7 @@ import test from 'node:test';
 const header = readFileSync(new URL('../src/components/layout/AppHeader.tsx', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 
-test('the application header shows only navigation, theme and new-run actions', () => {
+test('the application header shows only navigation, data mode, theme and new-run actions', () => {
   for (const removedText of ['AP-NORTHEAST-2', 'MVP', '문서', '해인', 'onHelpClick', 'UserRound', '시스템 상태']) {
     assert.doesNotMatch(header, new RegExp(removedText));
   }

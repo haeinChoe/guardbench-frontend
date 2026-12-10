@@ -9,7 +9,7 @@ const { setRuntimeConfig } = await demo.importModule('/src/config/runtimeConfig.
 after(() => demo.close());
 beforeEach(() => {
   demo.reset();
-  setRuntimeConfig({ dataMode: 'demo', apiBaseUrl: '/api/v1', environment: 'test' });
+  setRuntimeConfig({ dataMode: 'demo', allowedModes: ['demo'], apiBaseUrl: '/api/v1', environment: 'test' });
 });
 
 const apiError = (httpStatus, code) => (error) => {
@@ -82,7 +82,7 @@ test('demo mode never calls fetch', async (t) => {
 });
 
 test('api mode calls fetch and never turns a failure into demo data', async (t) => {
-  setRuntimeConfig({ dataMode: 'api', apiBaseUrl: '/api/v1', environment: 'test' });
+  setRuntimeConfig({ dataMode: 'api', allowedModes: ['api'], apiBaseUrl: '/api/v1', environment: 'test' });
   const fetchMock = t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Failed to fetch'); });
   await assert.rejects(apiRequest('/test-suites'), apiError(0, 'NETWORK_ERROR'));
   assert.equal(fetchMock.mock.calls[0].arguments[0], '/api/v1/test-suites');

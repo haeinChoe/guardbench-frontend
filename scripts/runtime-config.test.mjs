@@ -11,7 +11,7 @@ const { RuntimeConfigError, fetchRuntimeConfig, parseRuntimeConfig } = await imp
   `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`
 );
 
-const valid = { dataMode: 'api', apiBaseUrl: '/api/v1', environment: 'dev' };
+const valid = { dataMode: 'api', allowedModes: ['api', 'demo'], apiBaseUrl: '/api/v1', environment: 'dev' };
 const configError = pattern => error => {
   assert.ok(error instanceof RuntimeConfigError);
   assert.match(error.message, pattern);
@@ -19,9 +19,40 @@ const configError = pattern => error => {
 };
 const respond = (t, body, init) => t.mock.method(globalThis, 'fetch', async () => new Response(body, init));
 
-test('accepts both data modes', () => {
+test('accepts both data modes as the default', () => {
   assert.deepEqual(parseRuntimeConfig(valid), valid);
   assert.deepEqual(parseRuntimeConfig({ ...valid, dataMode: 'demo' }), { ...valid, dataMode: 'demo' });
+});
+
+test('accepts a single allowed mode', () => {
+  for (const dataMode of ['api', 'demo']) {
+    const config = { ...valid, dataMode, allowedModes: [dataMode] };
+    assert.deepEqual(parseRuntimeConfig(config), config);
+  }
+});
+
+test('accepts an empty apiBaseUrl only when api is not allowed', () => {
+  const demoOnly = { ...valid, dataMode: 'demo', allowedModes: ['demo'], apiBaseUrl: '' };
+  assert.deepEqual(parseRuntimeConfig(demoOnly), demoOnly);
+  for (const dataMode of ['api', 'demo']) {
+    for (const apiBaseUrl of ['', '   ']) {
+      assert.throws(() => parseRuntimeConfig({ ...valid, dataMode, apiBaseUrl }), configError(/apiBaseUrl/));
+    }
+  }
+});
+
+test('rejects an allowedModes that is not a non-empty list of unique data modes', () => {
+  for (const allowedModes of [null, 1, true, {}, 'api', [], ['mock'], ['api', 'mock'], ['API'], ['api', null], ['api', 'api']]) {
+    assert.throws(() => parseRuntimeConfig({ ...valid, allowedModes }), configError(/allowedModes/));
+  }
+});
+
+test('rejects an allowedModes without the default mode', () => {
+  assert.throws(() => parseRuntimeConfig({ ...valid, allowedModes: ['demo'] }), configError(/allowedModes.*dataMode/));
+  assert.throws(
+    () => parseRuntimeConfig({ ...valid, dataMode: 'demo', allowedModes: ['api'] }),
+    configError(/allowedModes.*dataMode/),
+  );
 });
 
 test('ignores unknown keys', () => {
@@ -33,13 +64,15 @@ test('the example file satisfies the contract', () => {
   assert.deepEqual(parseRuntimeConfig(example), example);
 });
 
-for (const key of ['dataMode', 'apiBaseUrl', 'environment']) {
+for (const key of ['dataMode', 'allowedModes', 'apiBaseUrl', 'environment']) {
   test(`rejects a missing ${key}`, () => {
     const incomplete = { ...valid };
     delete incomplete[key];
     assert.throws(() => parseRuntimeConfig(incomplete), configError(new RegExp(key)));
   });
+}
 
+for (const key of ['dataMode', 'apiBaseUrl', 'environment']) {
   test(`rejects a ${key} of the wrong type or an empty one`, () => {
     for (const value of [null, 1, true, {}, [], '', '   ']) {
       assert.throws(() => parseRuntimeConfig({ ...valid, [key]: value }), configError(new RegExp(key)));

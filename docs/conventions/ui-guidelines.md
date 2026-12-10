@@ -34,6 +34,7 @@
 | modal | Suite 생성과 삭제 확인에 공통 focus trap, Escape, trigger 복귀와 layer 정책 | native widget과 입력 손실 정책 지속 검증 |
 | 옆 패널 | Suite TestCase 관리, 실행 이력 요약, Snapshot 결과 상세를 목록 옆 비모달 영역으로 표시 | 좁은 화면에서는 목록 아래로 이어 붙음 |
 | demo mode | 상단 banner, 화면 data는 fixture adapter | 쓰기 결과는 새로고침하면 초기화 |
+| data mode 전환 | 허용 mode가 둘 이상이면 header에 toggle, 기본과 다른 mode면 안내와 복귀 button | 전환하면 페이지를 다시 불러옴 |
 | 실행 설정 오류 | 원인 메시지를 담은 `role="alert"` 전체 화면 | 설정을 고친 뒤 새로고침해야 함 |
 
 ### 2.1 시각 체계 (`Current behavior`)
@@ -44,6 +45,7 @@
 - 글꼴은 본문 IBM Plex Sans KR, 숫자·ID·code는 IBM Plex Mono(`.gb-num`, `font-mono`)를 쓴다.
 - 상태 색은 확인이 필요한 결과(실패, 차단 누락, 실행 오류)만 강조한다. 통과와 정상 결과는 본문색 글자에 상태 표식만 붙인다.
 - 상태는 색과 함께 모양으로 구분한다. 채운 사각형은 나쁜 결과, 빈 사각형은 주의(부분 완료, 평가 불가, 과차단), 채운 점은 기대대로 된 결과, 고리는 진행 중 또는 정상 허용, 점선 고리는 아직 정해지지 않은 상태(대기, 평가 전)다. 표식 옆에는 항상 상태 낱말을 둔다(`StatusMark`, `src/components/common/statusPresentation.ts`).
+- data mode toggle은 `aria-label="데이터 모드"`인 group 안의 button이며 사용 중인 mode를 `aria-pressed`와 채운 배경으로 구분한다. 기본과 다른 mode면 본문 위에 그 사실과 `기본 모드로` button을 둔다. 허용되지 않은 선택을 무시했거나 선택을 저장하지 못하면 같은 위치에 문장으로 알린다.
 - 화면 셸은 상단 header 하나다. 주 메뉴는 `aria-label="주 메뉴"`의 `nav` 안 link이며 현재 화면에 `aria-current="page"`를 둔다. Sidebar와 Topbar는 없다.
 
 현재 UI는 필수 Application model, 최신 TestRun 생성·결과 DTO와 확정 Quality Gate metrics를 사용한다.

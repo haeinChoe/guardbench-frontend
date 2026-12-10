@@ -196,9 +196,9 @@ JSON 성공 응답은 공통 envelope의 `httpStatus`, `message`, `data`를 사�
 
 ### 4.7 실제 API와 mock 경계
 
-- data mode는 `/config.json`의 `dataMode`가 `api` 또는 `demo`로 명시하며 기본값은 없다.
+- data mode는 `api` 또는 `demo`다. `/config.json`의 `dataMode`가 기본 mode를, `allowedModes`가 사용자가 고를 수 있는 mode를 명시하며 두 값이 없을 때 대신 쓰는 값은 없다. 선택 규칙은 [ADR 0006](../decisions/0006-user-mode-selection.md)을 따른다.
 - 분기는 `apiRequest()` 한 곳에 있다. `demo`이면 `fetch` 대신 `src/demo/`의 adapter를 동적 import해 같은 envelope와 HTTP status의 `Response`를 받는다. services와 화면 코드는 두 mode에서 같다.
-- `api` mode는 demo 코드를 호출하지 않는다. API 실패 또는 성공한 빈 결과를 mock 성공으로 대체하지 않는다.
+- `api` mode는 demo 코드를 호출하지 않는다. API 실패 또는 성공한 빈 결과를 mock 성공으로 대체하지 않으며, API 오류로 mode를 바꾸지 않는다.
 - demo fixture와 `tests/browser/support/apiStub.ts`의 stub response는 실제 API 동작이나 계약 검증을 대신하지 않는다. 범위와 경계는 [ADR 0005](../decisions/0005-demo-data-source.md)를 따른다.
 
 timeout, 공통 자동 재시도, 인증·권한 오류 UX, runtime schema validation과 cache 정책은 OpenAPI가 정하지 않는다. 신규 동작을 도입하려면 Frontend Issue에서 승인한다.

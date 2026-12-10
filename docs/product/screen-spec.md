@@ -25,7 +25,22 @@
 
 ### 실행 설정 확인
 
-앱은 화면을 그리기 전에 `/config.json`을 한 번 읽는다. 파일 없음, 네트워크 오류, JSON 오류 또는 형식 오류가 있으면 header와 화면 대신 원인 메시지를 담은 `role="alert"` 오류 화면을 표시하고 API를 호출하지 않는다. `dataMode`가 `demo`이면 모든 화면 위에 DEMO banner를 표시하고, 화면 data는 API 대신 [demo fixture adapter](../../src/demo/README.md)에서 받는다. (`Current behavior`)
+앱은 화면을 그리기 전에 `/config.json`을 한 번 읽는다. 파일 없음, 네트워크 오류, JSON 오류 또는 형식 오류가 있으면 header와 화면 대신 원인 메시지를 담은 `role="alert"` 오류 화면을 표시하고 API를 호출하지 않는다. 사용 중인 data mode가 `demo`이면 모든 화면 위에 DEMO banner를 표시하고, 화면 data는 API 대신 [demo fixture adapter](../../src/demo/README.md)에서 받는다. (`Current behavior`)
+
+### data mode 선택
+
+설정의 `dataMode`가 기본 mode이고 `allowedModes`가 고를 수 있는 mode다. 앱은 `?mode=` 파라미터, 저장한 선택, 기본 mode 순으로 사용할 mode를 정하고 `mode` 파라미터를 주소에서 지운다. (`Current behavior`, [ADR 0006](../decisions/0006-user-mode-selection.md))
+
+| 상황 | 화면 |
+| --- | --- |
+| 허용 mode가 둘 이상 | header에 `API` / `Demo` toggle. 다른 mode를 누르면 선택을 저장하고 새로고침 |
+| 허용 mode가 하나 | toggle 없음 |
+| 사용 중인 mode가 기본과 다름 | 그 사실을 알리는 안내와 `기본 모드로` button. 누르면 저장한 선택을 지우고 새로고침 |
+| 허용되지 않은 `?mode=` | 그 요청만 무시하고 저장한 선택(없으면 기본 mode)으로 시작한 뒤 안내 |
+| 허용되지 않은 저장값 | 저장값을 지우고 기본 mode로 시작한 뒤 안내 |
+| 전환할 때 저장 실패 | 새로고침하지 않고 바꾸지 못했다고 안내 |
+
+API 요청이 실패해도 mode를 바꾸지 않는다.
 
 ### 화면 목록
 
@@ -38,7 +53,7 @@
 | 결과 상세 | `ResultDetailView` + `RegressionSummaryEntry` | Run 행 / 생성 완료 | 현재 Run 결과를 이해하고 Regression 상세로 진입 |
 | Regression 상세 | `RegressionDetailView` | Result Detail의 `회귀 상세 보기` | comparable Run 선택과 Regression 변화 상세 분석 |
 
-화면 셸은 상단 header 하나다. 왼쪽에 logo와 주 메뉴(대시보드, 테스트 스위트, 실행 이력, 결과 상세), 오른쪽에 테마 toggle과 `새 테스트 실행` button을 둔다. 좁은 화면에서는 주 메뉴가 header 아래 줄로 내려가고 넘치면 줄을 바꾼다. 별도 Sidebar와 mobile menu는 없다. (`Current behavior`)
+화면 셸은 상단 header 하나다. 왼쪽에 logo와 주 메뉴(대시보드, 테스트 스위트, 실행 이력, 결과 상세), 오른쪽에 data mode toggle(허용 mode가 둘 이상일 때), 테마 toggle과 `새 테스트 실행` button을 둔다. 좁은 화면에서는 주 메뉴가 header 아래 줄로 내려가고 넘치면 줄을 바꾼다. 별도 Sidebar와 mobile menu는 없다. (`Current behavior`)
 
 현재 `App`은 browser History API와 pathname 기반 route로 화면 및 선택 Run을 관리한다. 알려지지 않은 경로는 Dashboard로 해석한다. 유효하지 않은 Run ID는 전용 오류 화면으로 표시한다. (`Current behavior`)
 

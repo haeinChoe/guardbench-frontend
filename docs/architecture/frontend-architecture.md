@@ -4,7 +4,7 @@
 > Owner: Frontend
 > Last reviewed: 2026-12-11
 > Canonical source: GitHub repository (`src/`)
-> Scope: GitHub Issues #34, #62, #86, #111, #113, #31, #39
+> Scope: GitHub Issues #34, #62, #86, #111, #113, #31, #39, #44
 > #86 갱신: 단일 Target 생성 계약과 결과·회귀 화면의 평가 정책 metadata 제거를 반영한다.
 > Canonical API: [`../api/openapi.yaml`](../api/openapi.yaml) (`APPROVED`)
 > Product flows: [`../product/screen-spec.md`](../product/screen-spec.md), [`../product/user-flows.md`](../product/user-flows.md)
@@ -21,6 +21,8 @@ flowchart TD
     Browser --> Main[src/main.tsx]
     Main --> Start[src/startApp.tsx]
     Start --> Config[/"/config.json"/]
+    Start --> Mode[config/modeSelection]
+    Mode --> Choice[/"?mode= / localStorage"/]
     Start --> App[src/App.tsx]
     App --> Layout[layout]
     App --> Views[views]
@@ -38,7 +40,7 @@ Views와 data-aware modal은 API service를 직접 호출할 수 있고 polling/
 
 ## 2. 현재 구조 (`Current behavior`)
 
-- `main.tsx`가 `startApp`을 호출한다. `startApp`은 실행 설정을 읽은 뒤 React `StrictMode` 아래 `App` 또는 설정 오류 화면을 렌더링한다.
+- `main.tsx`가 `startApp`을 호출한다. `startApp`은 실행 설정을 읽고 data mode를 정한 뒤 React `StrictMode` 아래 `App` 또는 설정 오류 화면을 렌더링한다.
 - `App`이 shell, 현재 view, 선택 Run ID와 toast를 소유한다. 테마는 `useTheme`이 `html[data-theme]`과 `localStorage`로 관리한다.
 - 별도 routing library, 전역 server-state 계층과 전역 React error boundary는 없다.
 - `views`와 data-aware modal이 API 호출, loading/error, DTO 변환과 사용자 표현을 함께 담당한다.
@@ -54,9 +56,12 @@ Views와 data-aware modal은 API service를 직접 호출할 수 있고 polling/
 ### 현재 (`Current behavior`)
 
 - Vite가 dev/build/preview를 담당하고 `tsc -b`가 build 전 TypeScript를 검사한다.
-- `runtimeConfig`는 앱 시작 때 `/config.json`을 `cache: 'no-store'`로 한 번 조회해 `dataMode`(`api` 또는 `demo`), `apiBaseUrl`, `environment`를 검증한다. 모르는 키는 무시한다.
-- 세 값에는 기본값이 없다. 파일 없음, 네트워크 오류, JSON 오류와 형식 오류는 `App` 대신 `RuntimeConfigErrorScreen`을 표시한다.
-- `App`과 `apiClient`는 검증된 값을 `getRuntimeConfig()`로 읽는다.
+- `runtimeConfig`는 앱 시작 때 `/config.json`을 `cache: 'no-store'`로 한 번 조회해 `dataMode`(`api` 또는 `demo`), `allowedModes`, `apiBaseUrl`, `environment`를 검증한다. 모르는 키는 무시한다.
+- `allowedModes`는 `api`와 `demo`만 중복 없이 담은 비어 있지 않은 배열이며 `dataMode`를 포함한다. `api`가 있으면 `apiBaseUrl`은 비어 있지 않아야 한다.
+- 네 값에는 기본값이 없다. 파일 없음, 네트워크 오류, JSON 오류와 형식 오류는 `App` 대신 `RuntimeConfigErrorScreen`을 표시한다.
+- `modeSelection`은 렌더링 전에 한 번, `?mode=` → `localStorage`의 `guardbench.dataMode` → 설정의 `dataMode` 순으로 모드를 정한다. `?mode=`는 읽은 뒤 `history.replaceState`로 주소에서 지우고, 허용된 값이면 저장한다. 허용되지 않은 `?mode=`는 그 요청만 무시하고 저장값이나 기본 모드를 쓴다. 저장값이 허용되지 않으면 지우고 기본 모드를 쓴다. 두 경우 모두 `App`이 이를 알린다. 저장소를 쓸 수 없으면 기본 모드를 쓴다.
+- `App`과 `apiClient`는 `getRuntimeConfig()`로 설정을 읽는다. 여기의 `dataMode`는 위에서 정한 이번 화면의 모드이고, 환경의 기본 모드는 `getDefaultMode()`가 돌려준다.
+- 허용 모드가 두 개 이상이면 `App`이 header에 `DataModeToggle`을 넣는다. 전환하면 선택을 저장하고 페이지를 다시 불러온다. 이전 모드의 조회 결과와 demo 세션 상태가 섞이지 않게 하기 위해서다.
 - `config.json`과 `version.json`은 배포 환경이 제공한다. `vite.config.ts`는 두 파일을 build 결과에서 제외한다. 로컬 개발은 `config.example.json`을 복사한 `public/config.json`을 쓴다.
 - Vite proxy 설정이 없어 상대 base URL의 실제 연결은 배포 환경에 의존한다.
 
@@ -289,9 +294,9 @@ comparability 규칙을 프론트에서 복제하거나 같은 Suite라는 이�
 
 ## 13. Demo, mock과 fixture
 
-- data mode는 `config.json`의 `dataMode`가 명시한다. `demo`이면 App이 DEMO banner를 표시하고 `apiRequest()`가 `src/demo/adapter.ts`를 동적 import한다. 그래서 demo 코드와 fixture는 api mode의 초기 번들에 들어가지 않는다.
+- data mode는 `config.json`이 허용한 범위에서 정한다(§3, [ADR 0006](../decisions/0006-user-mode-selection.md)). `demo`이면 App이 DEMO banner를 표시하고 `apiRequest()`가 `src/demo/adapter.ts`를 동적 import한다. 그래서 demo 코드와 fixture는 api mode의 초기 번들에 들어가지 않는다.
 - adapter는 실제 API와 같은 envelope와 HTTP status로 응답하며, 세션 메모리 상태(`store.ts`)와 새 Run의 상태 시간표(`timeline.ts`)를 소유한다. services, hooks와 views는 mode를 알지 못한다.
-- `api` mode의 API 실패·empty를 mock 성공으로 대체하지 않는다.
+- `api` mode의 API 실패·empty를 mock 성공으로 대체하지 않으며, API 오류로 mode를 바꾸지 않는다.
 - Browser test의 API fixtures는 `tests/browser/support/apiStub.ts`에서 관리하며, demo fixture와 마찬가지로 실제 Backend contract를 대신하지 않는다.
 
 fixture 구성은 [demo fixture 안내](../../src/demo/README.md), 결정은 [ADR 0005](../decisions/0005-demo-data-source.md)를 따른다.
@@ -301,7 +306,7 @@ fixture 구성은 [demo fixture 안내](../../src/demo/README.md), 결정은 [AD
 ### 현재 (`Current behavior`)
 
 - `App`: shell, route 전환, 선택 Run, Regression orchestration과 toast
-- `layout`: 상단 header(`AppHeader`)의 주 메뉴, 테마 toggle과 새 실행 action
+- `layout`: 상단 header(`AppHeader`)의 주 메뉴, 테마 toggle과 새 실행 action, data mode 전환(`DataModeToggle`)과 안내(`DataModeNotices`)
 - `views`: 화면 composition + request + mapping + 상태 표현
 - `common`: 표시 component와 data-aware modal·패널 혼재
 - `hooks`: Run progress polling과 Regression 조회 orchestration

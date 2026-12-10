@@ -10,14 +10,14 @@ import { DEMO_RUN_TIMELINE } from '../../src/demo/timeline';
 const originalTimeline = { ...DEMO_RUN_TIMELINE };
 
 beforeEach(() => {
-  setRuntimeConfig({ dataMode: 'demo', apiBaseUrl: '/api/v1', environment: 'test' });
+  setRuntimeConfig({ dataMode: 'demo', allowedModes: ['demo'], apiBaseUrl: '/api/v1', environment: 'test' });
   resetDemoState();
   vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('demo mode에서 fetch를 호출했습니다.'); }));
 });
 
 afterEach(() => {
   Object.assign(DEMO_RUN_TIMELINE, originalTimeline);
-  setRuntimeConfig({ dataMode: 'api', apiBaseUrl: '/api/v1', environment: 'test' });
+  setRuntimeConfig({ dataMode: 'api', allowedModes: ['api'], apiBaseUrl: '/api/v1', environment: 'test' });
   window.history.replaceState(null, '', '/');
   vi.unstubAllGlobals();
 });

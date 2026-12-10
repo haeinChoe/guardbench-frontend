@@ -65,11 +65,12 @@ Dashboard
 
 Frontend는 실제 API를 쓰는 `api` 모드와 fixture를 쓰는 `demo` 모드를 설정으로 명시합니다.
 
-데이터 모드와 API 주소는 앱이 시작할 때 읽는 `/config.json`이 정합니다. 같은 빌드를 설정만 바꿔 배포할 수 있습니다.
+기본 모드, 허용 모드와 API 주소는 앱이 시작할 때 읽는 `/config.json`이 정합니다. 같은 빌드를 설정만 바꿔 배포할 수 있습니다.
 
 ```json
 {
   "dataMode": "api",
+  "allowedModes": ["api", "demo"],
   "apiBaseUrl": "/api/v1",
   "environment": "local"
 }
@@ -77,22 +78,34 @@ Frontend는 실제 API를 쓰는 `api` 모드와 fixture를 쓰는 `demo` 모드
 
 | 키 | 값 |
 | --- | --- |
-| `dataMode` | `api` 또는 `demo` |
-| `apiBaseUrl` | API 기준 경로 또는 URL (비어 있지 않은 문자열) |
+| `dataMode` | 기본 모드. `api` 또는 `demo` |
+| `allowedModes` | 사용자가 고를 수 있는 모드 목록. 비어 있지 않고 중복이 없으며 `dataMode`를 포함 |
+| `apiBaseUrl` | API 기준 경로 또는 URL (문자열). `allowedModes`에 `api`가 있으면 비어 있지 않아야 함 |
 | `environment` | 환경 이름 (비어 있지 않은 문자열) |
 
 파일이 없거나 형식이 틀리면 기본값으로 대체하지 않고 원인을 알리는 오류 화면을 표시합니다. 브라우저에 그대로 공개되는 파일이므로 비밀값을 넣지 않습니다.
 
 API 모드에서는 Backend 오류를 demo/mock 성공 응답으로 대체하지 않습니다.
 
+### 모드 전환
+
+`allowedModes`에 모드가 두 개면 화면 상단에 전환 토글이 보입니다.
+
+- 토글을 누르거나 주소에 `?mode=api` 또는 `?mode=demo`를 붙여 고릅니다. 적용한 `mode` 파라미터는 주소에서 지워집니다.
+- 선택은 브라우저(`localStorage`)에 저장되어 다시 방문해도 유지됩니다. 토글로 전환하면 페이지를 다시 불러옵니다.
+- 기본 모드와 다른 모드를 쓰는 동안에는 안내와 `기본 모드로` 버튼이 보입니다.
+- 허용되지 않은 `?mode=`는 그 요청만 무시하고, 저장한 선택이 있으면 그 모드로, 없으면 기본 모드로 시작합니다. 저장한 선택이 허용되지 않으면 지우고 기본 모드로 시작합니다. 두 경우 모두 화면에서 알립니다.
+
 ### Demo 모드
 
-`dataMode`를 `demo`로 지정하면 Backend 없이 목록, 상세, 회귀 비교, 실행 진행, 생성·수정·삭제와 오류 화면을 확인할 수 있습니다. 화면에는 DEMO banner가 표시되고, 변경한 내용은 새로고침하면 처음으로 돌아갑니다.
+demo 모드에서는 Backend 없이 목록, 상세, 회귀 비교, 실행 진행, 생성·수정·삭제와 오류 화면을 확인할 수 있습니다. 화면에는 DEMO banner가 표시되고, 변경한 내용은 새로고침하면 처음으로 돌아갑니다.
 
 ```bash
-echo '{"dataMode":"demo","apiBaseUrl":"/api/v1","environment":"local"}' > public/config.json
+cp config.example.json public/config.json
 npm run dev
 ```
+
+개발 서버 주소에 `?mode=demo`를 붙여 열거나 상단 토글에서 `Demo`를 고릅니다.
 
 어떤 항목이 어떤 상태와 오류를 보여 주는지는 [demo fixture 안내](src/demo/README.md)에 있습니다.
 
@@ -181,7 +194,7 @@ npm ci
 cp config.example.json public/config.json
 ```
 
-로컬 Backend에 연결할 때는 `public/config.json`의 `apiBaseUrl`을 그 주소로 바꿉니다. 이 파일은 Git에 포함하지 않으며 `npm run build` 결과에도 들어가지 않습니다. 배포한 환경에서는 그 환경이 `/config.json`을 제공합니다. `npm run preview`로 빌드 결과를 확인할 때는 설정 파일을 `dist/config.json`으로 복사합니다.
+예시 설정은 `api`가 기본이고 두 모드를 모두 허용합니다. 로컬 Backend에 연결할 때는 `public/config.json`의 `apiBaseUrl`을 그 주소로 바꿉니다. 이 파일은 Git에 포함하지 않으며 `npm run build` 결과에도 들어가지 않습니다. 배포한 환경에서는 그 환경이 `/config.json`을 제공합니다. `npm run preview`로 빌드 결과를 확인할 때는 설정 파일을 `dist/config.json`으로 복사합니다.
 
 개발 서버:
 
