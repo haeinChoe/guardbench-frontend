@@ -74,8 +74,8 @@ Frontend는 API 호출 방식, DTO mapping, 화면 상태 변환, loading/error/
 ## 6. Frontend 핵심 구현 원칙
 
 - **Backend 판정 재계산 금지:** Quality Gate의 `status`와 metric의 `value`, `threshold`, `passed`는 서버 판정을 그대로 표시한다. `passed`나 Gate status를 value/threshold 비교로 다시 계산하지 않는다. 화면 표현은 `docs/contracts/api-integration.md`와 `docs/testing.md`를 따른다.
-- **API 실패를 성공 데이터로 바꾸지 않기:** `VITE_DATA_MODE=api`가 기본이며 API 오류를 demo/mock 성공 응답으로 fallback하지 않는다. 오류와 empty 상태를 구분하고 공개된 error 정보만 화면에 표현한다.
-- **demo/mock 구분:** `VITE_DATA_MODE=demo`는 명시적인 데모 모드다. demo fixture를 실제 API 응답, 계약 근거 또는 production 동작으로 취급하지 않는다. 화면은 demo 상태를 식별할 수 있어야 한다.
+- **API 실패를 성공 데이터로 바꾸지 않기:** data mode는 실행 시점 설정 `/config.json`의 `dataMode`가 명시하며 API 오류를 demo/mock 성공 응답으로 fallback하지 않는다. 설정 파일이 없거나 형식이 틀리면 기본값을 쓰지 않고 오류로 처리한다. 오류와 empty 상태를 구분하고 공개된 error 정보만 화면에 표현한다.
+- **demo/mock 구분:** `dataMode: "demo"`는 명시적인 데모 모드다. demo fixture를 실제 API 응답, 계약 근거 또는 production 동작으로 취급하지 않는다. 화면은 demo 상태를 식별할 수 있어야 한다.
 - **상태 의미 보존:** execution status, Quality Gate, assertion/evaluation outcome, Regression은 서로 다른 의미다. 한 상태로 합치거나 의미를 추측하지 않는다. 실제 상태 소유권과 polling 정책은 관련 문서와 `src/hooks/` 구현에서 확인한다.
 - **접근성:** 공통 control의 label, 오류 연결, focus와 keyboard 동작은 UI 가이드와 browser test 기준을 따른다.
 

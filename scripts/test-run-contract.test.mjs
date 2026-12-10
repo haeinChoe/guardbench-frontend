@@ -11,8 +11,8 @@ const compile = (path, transform = source => source) => {
   return `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`;
 };
 const client = compile('../src/services/apiClient.ts', source => source.replace(
-  "import { runtimeConfig } from '../config/runtimeConfig';",
-  "const runtimeConfig = { apiBaseUrl: 'https://contract.test/api/v1' };",
+  "import { getRuntimeConfig } from '../config/runtimeConfig';",
+  "const getRuntimeConfig = () => ({ apiBaseUrl: 'https://contract.test/api/v1' });",
 ));
 const loadService = path => import(compile(path, source => source.replace("'./apiClient'", JSON.stringify(client))));
 const runs = await loadService('../src/services/testRunService.ts');

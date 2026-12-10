@@ -2,7 +2,7 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-12-04
+> Last reviewed: 2026-12-10
 > Canonical source: GitHub repository (`src/routing/`, `src/components/views/`)
 > Scope: GitHub Issues #33, #62, #72, #86, #31
 > Canonical API: [`../api/openapi.yaml`](../api/openapi.yaml) (`APPROVED`)
@@ -22,6 +22,10 @@
 현재 구현과 Backend OpenAPI가 다르면 차이를 기록하고 Backend 계약을 Frontend에서 재정의하지 않는다. 실제 API 성공, 빈 결과, 오류와 demo/mock을 서로 구분한다.
 
 ## 2. 공통 셸과 navigation
+
+### 실행 설정 확인
+
+앱은 화면을 그리기 전에 `/config.json`을 한 번 읽는다. 파일 없음, 네트워크 오류, JSON 오류 또는 형식 오류가 있으면 header와 화면 대신 원인 메시지를 담은 `role="alert"` 오류 화면을 표시하고 API를 호출하지 않는다. `dataMode`가 `demo`이면 모든 화면 위에 DEMO banner를 표시한다. (`Current behavior`)
 
 ### 화면 목록
 

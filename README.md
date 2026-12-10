@@ -65,21 +65,27 @@ Dashboard
 
 Frontend는 실제 API 요청과 demo mode 표시를 구분합니다. 현재 `demo` 설정은 UI에 DEMO banner를 표시하지만 fixture 기반 data adapter는 구현되어 있지 않아 화면 데이터 요청은 여전히 API service를 사용합니다.
 
-기본값:
+데이터 모드와 API 주소는 앱이 시작할 때 읽는 `/config.json`이 정합니다. 같은 빌드를 설정만 바꿔 배포할 수 있습니다.
 
-```env
-VITE_DATA_MODE=api
+```json
+{
+  "dataMode": "api",
+  "apiBaseUrl": "/api/v1",
+  "environment": "local"
+}
 ```
+
+| 키 | 값 |
+| --- | --- |
+| `dataMode` | `api` 또는 `demo` |
+| `apiBaseUrl` | API 기준 경로 또는 URL (비어 있지 않은 문자열) |
+| `environment` | 환경 이름 (비어 있지 않은 문자열) |
+
+파일이 없거나 형식이 틀리면 기본값으로 대체하지 않고 원인을 알리는 오류 화면을 표시합니다. 브라우저에 그대로 공개되는 파일이므로 비밀값을 넣지 않습니다.
 
 API 모드에서는 Backend 오류를 임의의 성공 데이터로 대체하지 않습니다.
 
-demo mode 표시를 켜려면:
-
-```env
-VITE_DATA_MODE=demo
-```
-
-를 명시합니다. 이 설정은 별도 demo data를 공급하지 않습니다.
+demo mode 표시를 켜려면 `dataMode`를 `demo`로 지정합니다. 이 설정은 별도 demo data를 공급하지 않습니다.
 
 API 오류를 demo/mock 성공 응답으로 대체하지 않습니다. 사용 가능한 fixture 기반 demo experience가 필요하면 별도 adapter 구현과 Issue 승인이 필요합니다.
 
@@ -162,11 +168,13 @@ Node 버전은 저장소의 `.node-version`을 기준으로 사용합니다.
 npm ci
 ```
 
-환경 파일:
+실행 설정 파일:
 
 ```bash
-cp .env.example .env
+cp config.example.json public/config.json
 ```
+
+로컬 Backend에 연결할 때는 `public/config.json`의 `apiBaseUrl`을 그 주소로 바꿉니다. 이 파일은 Git에 포함하지 않으며 `npm run build` 결과에도 들어가지 않습니다. 배포한 환경에서는 그 환경이 `/config.json`을 제공합니다. `npm run preview`로 빌드 결과를 확인할 때는 설정 파일을 `dist/config.json`으로 복사합니다.
 
 개발 서버:
 

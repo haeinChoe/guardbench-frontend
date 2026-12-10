@@ -2,7 +2,7 @@
 
 > Status: APPROVED
 > Owner: Frontend
-> Last reviewed: 2026-12-04
+> Last reviewed: 2026-12-10
 > Canonical source: GitHub repository (`src/App.tsx`, `src/routing/`, views and hooks)
 > Scope: GitHub Issues #33, #62, #72, #86, #31
 > Canonical API: [`../api/openapi.yaml`](../api/openapi.yaml) (`APPROVED`)
@@ -19,7 +19,7 @@
 | `DRAFT` | 구현 또는 별도 승인이 필요한 흐름 제안 |
 | `Decision needed` | 별도 Issue 또는 ADR에서 결정할 흐름 정책 |
 
-각 단계의 data 출처는 실제 `API` 또는 `local UI state`다. `VITE_DATA_MODE=demo`는 현재 banner만 표시하고 fixture data를 제공하지 않는다. API 실패 또는 실제 빈 결과를 mock 성공으로 바꾸지 않는다.
+각 단계의 data 출처는 실제 `API` 또는 `local UI state`다. 모든 흐름은 앱이 `/config.json`을 읽은 뒤 시작하며, 읽지 못하면 설정 오류 화면에서 멈춘다. `dataMode: "demo"`는 현재 banner만 표시하고 fixture data를 제공하지 않는다. API 실패 또는 실제 빈 결과를 mock 성공으로 바꾸지 않는다.
 
 ## 2. 전체 사용자 여정
 
