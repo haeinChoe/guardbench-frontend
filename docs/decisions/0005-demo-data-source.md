@@ -37,16 +37,15 @@ ADR 0002는 fixture 기반 demo data source에 별도 승인된 구현과 data s
 
 ### 데이터
 
-- 기본 데이터는 이전 dev 환경 DB(2026-09-07 증거)에서 고른다. 화면이 분기하는 상태가 고루 나오도록 선별한다.
-  - 원본 규모: suite 5, case 570, run 23, execution 1,468
-  - 원본에 있는 상태: run 결과 `COMPLETED`·`ERROR`·`INCOMPLETE`, Quality Gate `PASS`·`FAIL`·`NOT_EVALUATED`, 실행 실패 단계·코드 여러 종
-- 원본에 없는 상태는 직접 작성한다.
-  - 진행 중 run 상태
-  - `TIMED_OUT`, `NOT_STARTED`
-  - 회귀 변화 유형 전부와 `NOT_COMPARABLE`
-  - 빈 목록
+**기준은 데이터 수가 아니라 유형의 다양성이다.** 화면과 hook이 분기하는 상태, 결과, 오류 유형마다 최소한의 항목을 둔다.
+
+- 유형 목록(coverage 표)을 fixture 안내 문서에 두고, 각 유형을 어느 fixture 항목이 보여 주는지 적는다. 예: run 상태·결과, Quality Gate 판정, 실행 결과 상태와 실패 단계·코드, assertion 결과, 회귀 비교 가능 여부와 변화 유형, 빈 목록, 오류 응답 종류.
+- 화면이 분기하는 OpenAPI enum 값마다 그 값을 가진 fixture가 하나 이상 있는지 테스트로 확인한다.
+- 수량이 로직인 곳만 그만큼 둔다. 예: 페이지 넘김이 보일 만큼의 목록 길이, 회귀 비교에 필요한 같은 suite의 run 두 개 이상.
+- 항목은 이전 dev 환경 DB(2026-09-07 증거)에서 해당 유형의 대표를 고르고, 원본에 없는 유형은 직접 작성한다.
+  - 원본에 있는 유형: run 결과 `COMPLETED`·`ERROR`·`INCOMPLETE`, Quality Gate `PASS`·`FAIL`·`NOT_EVALUATED`, 실행 실패 단계·코드 여러 종
+  - 직접 작성할 유형: 진행 중 run 상태, `TIMED_OUT`·`NOT_STARTED`, 회귀 변화 유형 전부와 `NOT_COMPARABLE`, 빈 목록
 - 원본의 대상 endpoint URL 같은 이전 환경 식별자는 example 도메인으로 바꾼다.
-- 목록은 페이지 넘김이 보일 만큼, fixture 전체 크기는 번들에 부담이 없을 만큼으로 고른다.
 
 ### 계약 검증
 
