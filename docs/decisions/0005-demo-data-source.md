@@ -1,10 +1,9 @@
 # ADR 0005: demo mode는 apiRequest 경계의 fixture adapter로 API를 대신한다
 
-> Status: DRAFT
+> Status: APPROVED
 > Owner: Frontend
 > Last reviewed: 2026-12-10
 > Canonical source: GitHub repository (`docs/decisions/`)
-> AI assistance: 이 문서의 초안은 LLM의 도움으로 작성되었으며 사람의 검토가 필요합니다.
 
 ## 배경
 
