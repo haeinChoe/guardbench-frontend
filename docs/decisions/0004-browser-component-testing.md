@@ -21,5 +21,5 @@ Browser tests는 accessible role과 label, 결정적인 API stub 및 browser에�
 
 - `docs/testing.md`
 - `vitest.config.ts`
-- `.github/workflows/deploy.yml`
+- `.github/workflows/ci.yml`
 - `tests/browser/`

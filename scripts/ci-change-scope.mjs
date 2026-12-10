@@ -19,7 +19,7 @@ const verificationPathPatterns = [
   /^oxlint\.config\./,
 ];
 
-const deploymentPathPatterns = [
+const dispatchPathPatterns = [
   /^public\//,
   /^src\//,
   /^index\.html$/,
@@ -34,8 +34,8 @@ export function classifyChangedPaths(paths) {
     verificationRequired: paths.some((path) =>
       verificationPathPatterns.some((pattern) => pattern.test(path)),
     ),
-    deploymentRequired: paths.some((path) =>
-      deploymentPathPatterns.some((pattern) => pattern.test(path)),
+    dispatchRequired: paths.some((path) =>
+      dispatchPathPatterns.some((pattern) => pattern.test(path)),
     ),
   };
 }
@@ -44,7 +44,7 @@ const isAllZeroSha = (value) => /^0+$/.test(value ?? '');
 
 export function resolveChangeScope(eventName, baseSha, changedPaths) {
   if (eventName === 'workflow_dispatch' || isAllZeroSha(baseSha)) {
-    return { verificationRequired: true, deploymentRequired: false };
+    return { verificationRequired: true, dispatchRequired: false };
   }
 
   return classifyChangedPaths(changedPaths);
@@ -74,10 +74,10 @@ function main() {
 
   appendFileSync(
     process.env.GITHUB_OUTPUT,
-    `verification_required=${scope.verificationRequired}\ndeployment_required=${scope.deploymentRequired}\n`,
+    `verification_required=${scope.verificationRequired}\ndispatch_required=${scope.dispatchRequired}\n`,
   );
   process.stdout.write(
-    `verification_required=${scope.verificationRequired} deployment_required=${scope.deploymentRequired}\n`,
+    `verification_required=${scope.verificationRequired} dispatch_required=${scope.dispatchRequired}\n`,
   );
 }
 

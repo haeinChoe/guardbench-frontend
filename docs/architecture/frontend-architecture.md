@@ -359,7 +359,7 @@ feature-based 폴더, query library와 generated API package 도입은 이 문�
 - `npm test`는 Node test runner 기반 순수 로직·계약 테스트를 실행한다.
 - `npm run test:component`는 Vitest Browser Mode와 Playwright provider로 React 컴포넌트를 실제 Chromium에 렌더링한다.
 - browser component test는 role·label 기반 상호작용, focus, portal과 실제 CSS layout을 검증하며 공통 fetch stub으로 API를 결정적으로 대체한다.
-- `deploy.yml`은 `dev` 또는 `main` 대상 PR에서 lint, Node test, build와 별도 Chromium component-test job을 실행한다. `main` push에서는 같은 검증을 거친 뒤 build artifact를 dev에 배포한다. `component-release.yml`은 수동 release workflow다.
+- `ci.yml`은 `dev` 또는 `main` 대상 PR에서 lint, Node test, build와 별도 Chromium component-test job을 실행한다. `dev` push에서는 같은 검증을 거친 뒤 `haeinChoe/guardbench-iac`에 배포 신호를 보내고, 배포는 iac 저장소가 수행한다. `component-release.yml`은 수동 release workflow다.
 - `src/contracts/openapiNullability.contract.ts`는 `tsc -b`에서 OpenAPI의 대표 required + nullable DTO 조합을 compile-time contract로 검증한다.
 - 실제 backend를 포함하는 자동화 E2E와 OpenAPI fixture 기반 contract test는 아직 없다.
 
