@@ -240,7 +240,7 @@ production build (컴파일 확인)
 component test (Chromium)
 ```
 
-`dev` push에서 검증이 성공하면 `haeinChoe/guardbench-iac`에 배포 신호(`repository_dispatch`)를 보냅니다. 배포용 빌드, 업로드, smoke check와 롤백은 iac 저장소의 배포 workflow가 수행합니다. 상세는 [프론트엔드 CI 검증 및 배포 신호](docs/operations/frontend-deployment.md)를 참고합니다.
+`dev` push에서 검증이 성공하면 `haeinChoe/guardbench-iac`의 배포 workflow(`deploy-frontend.yml`, `ref: dev`)를 `workflow_dispatch`로 실행합니다. 배포용 빌드, 업로드, smoke check와 롤백은 iac 저장소의 배포 workflow가 수행합니다. 상세는 [프론트엔드 CI 검증 및 배포 신호](docs/operations/frontend-deployment.md)를 참고합니다.
 
 Markdown 및 일반 `docs/**` 변경은 source build 대상에서 제외되어 있습니다.
 
