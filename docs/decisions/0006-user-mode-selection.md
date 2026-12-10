@@ -1,6 +1,6 @@
 # ADR 0006: 환경이 허용한 범위 안에서 사용자가 data mode를 고른다
 
-> Status: DRAFT
+> Status: APPROVED
 > Owner: Frontend
 > Last reviewed: 2026-12-11
 > Canonical source: GitHub repository (`docs/decisions/`)
