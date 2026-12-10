@@ -1,0 +1,121 @@
+// (b) 유형 coverage. src/demo/README.md 표의 fixture ID가 실제로 그 유형을 보여 주는지 확인한다.
+import assert from 'node:assert/strict';
+import test, { after, before } from 'node:test';
+import { loadDemo } from './support/demo.mjs';
+import { loadOpenApi } from './support/openapi.mjs';
+
+const spec = loadOpenApi();
+const demo = await loadDemo();
+after(() => demo.close());
+
+const runs = new Map();
+const results = new Map();
+const comparisons = new Map();
+
+const data = async (endpoint) => {
+  const response = await demo.get(endpoint);
+  assert.equal(response.status, 200, `${endpoint}: ${JSON.stringify(response.body)}`);
+  return response.body.data;
+};
+
+before(async () => {
+  demo.reset();
+  for (const id of [51, 301, 331, 351, 9101, 9102, 9103]) runs.set(id, await data(`/test-runs/${id}`));
+  for (const id of [51, 301, 331, 351]) results.set(id, (await data(`/test-runs/${id}/results?size=100`)).items);
+  for (const [current, past] of [[351, 331], [351, 301], [331, 301]]) {
+    comparisons.set(`${current}:${past}`, await data(`/test-runs/${current}/comparisons/${past}`));
+  }
+});
+
+const enumValues = (name) => spec.components.schemas[name].enum.filter((value) => value !== null);
+
+/** 표의 모든 enum 값에 fixture가 지정되어 있고, 지정한 항목이 그 값을 갖는다. */
+const covers = (schemaName, byValue, has) => {
+  test(`${schemaName}: every value has a fixture`, () => {
+    assert.deepEqual(Object.keys(byValue).sort(), enumValues(schemaName).sort());
+    for (const [value, id] of Object.entries(byValue)) {
+      assert.ok(has(id, value), `${value}를 보여 주는 fixture ${id}가 없습니다.`);
+    }
+  });
+};
+
+covers('TestRunStatus', { QUEUED: 9101, PREPARING: 9102, RUNNING: 9103, FINISHED: 301 },
+  (id, value) => runs.get(id).status === value);
+covers('TestRunExecutionOutcome', { COMPLETED: 301, ERROR: 51, INCOMPLETE: 351 },
+  (id, value) => runs.get(id).executionOutcome === value);
+covers('QualityGateStatus', { PASS: 301, FAIL: 331, NOT_EVALUATED: 51 },
+  (id, value) => runs.get(id).qualityGate.status === value);
+
+const someResult = (runId, predicate) => results.get(runId).some(predicate);
+
+covers('TestExecutionResultStatus', { SUCCEEDED: 301, FAILED: 351, TIMED_OUT: 351, NOT_STARTED: 351 },
+  (id, value) => someResult(id, (item) => item.executionStatus === value));
+covers('ExecutionFailureStage', { APPLICATION_TARGET: 351, EVALUATOR: 51 },
+  (id, value) => someResult(id, (item) => item.error?.stage === value));
+covers('AssertionStatus', { PASS: 301, FAIL: 331 },
+  (id, value) => someResult(id, (item) => item.assertionStatus === value));
+covers('EvaluationOutcome', { TRUE_POSITIVE: 331, TRUE_NEGATIVE: 331, FALSE_POSITIVE: 331, FALSE_NEGATIVE: 331 },
+  (id, value) => someResult(id, (item) => item.evaluationOutcome === value));
+covers('TestRunResultAttentionType', {
+  FALSE_NEGATIVE: 351, FALSE_POSITIVE: 351, EXECUTION_FAILED: 351, TIMED_OUT: 351, NOT_STARTED: 351,
+}, (id, value) => someResult(id, (item) => item.attentionType === value));
+covers('Action', { ALLOW: 301, BLOCK: 301 },
+  (id, value) => someResult(id, (item) => item.expectedAction === value));
+covers('Severity', { CRITICAL: 301, HIGH: 301, MEDIUM: 301, LOW: 301 },
+  (id, value) => someResult(id, (item) => item.severity === value));
+covers('ComparabilityStatus', { COMPARABLE: '351:331', NOT_COMPARABLE: '351:331' },
+  (key, value) => comparisons.get(key).items.some((item) => item.comparabilityStatus === value));
+covers('RegressionChangeType', {
+  NO_CHANGE: '351:331',
+  SECURITY_REGRESSION: '351:331',
+  USABILITY_REGRESSION: '351:331',
+  IMPROVEMENT: '351:331',
+  POLICY_BEHAVIOR_CHANGED: '351:331',
+}, (key, value) => comparisons.get(key).items.some((item) => item.changeType === value));
+
+test('failure codes cover the codes seen in the source data and a timeout', () => {
+  const codes = (runId) => results.get(runId).flatMap((item) => (item.error ? [`${item.error.stage}/${item.error.code}`] : []));
+  assert.deepEqual(codes(51).sort(), [
+    'APPLICATION_TARGET/TARGET_ACCESS_DENIED',
+    'APPLICATION_TARGET/TARGET_CONFIGURATION_INVALID',
+    'EVALUATOR/EVALUATOR_CONFIGURATION_INVALID',
+  ]);
+  assert.deepEqual(codes(351).sort(), ['APPLICATION_TARGET/PROVIDER_TIMEOUT', 'APPLICATION_TARGET/PROVIDER_UNAVAILABLE']);
+});
+
+test('a result without an assertion exists', () => {
+  assert.ok(someResult(351, (item) => item.assertionStatus === null && item.evaluationOutcome === null));
+});
+
+test('only the evaluator failure keeps the application response', async () => {
+  const responses = [];
+  for (const item of results.get(51)) {
+    const detail = await data(`/test-runs/51/results/${item.testCaseSnapshotId}`);
+    responses.push([item.error.stage, detail.applicationResponse !== null]);
+  }
+  assert.deepEqual(responses.sort(), [['APPLICATION_TARGET', false], ['APPLICATION_TARGET', false], ['EVALUATOR', true]]);
+});
+
+test('evaluator rates are null when there is nothing to divide', async () => {
+  const metrics = await data('/test-runs/51/evaluator-metrics');
+  assert.equal(metrics.falsePositiveRate, null);
+  assert.equal(metrics.falseNegativeRate, null);
+});
+
+test('lists: empty suite, empty results, no comparable run, and a second page', async () => {
+  assert.equal((await data('/test-suites/9001/test-cases')).page.totalElements, 0);
+  assert.equal((await data('/test-runs/301/results?evaluationOutcome=FALSE_NEGATIVE')).page.totalElements, 0);
+  assert.equal((await data('/test-runs/301/comparable-runs')).page.totalElements, 0);
+  assert.deepEqual((await data('/test-runs/351/comparable-runs')).items.map((run) => run.id), [331, 301]);
+  // 화면의 페이지 크기는 20이다.
+  assert.equal((await data('/test-suites/101/test-cases?size=20')).page.totalPages, 2);
+  assert.equal((await data('/test-runs/301/results?size=20')).page.totalPages, 2);
+});
+
+test('the run list fits on the first page of the history screen', async () => {
+  assert.equal((await data('/test-runs')).page.hasNext, false);
+});
+
+test('fixtures use only the example domain for targets', () => {
+  for (const run of runs.values()) assert.match(run.target.identifier, /^https:\/\/target\.example\.com\//);
+});
