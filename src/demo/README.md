@@ -1,6 +1,6 @@
 # demo mode fixture 안내
 
-`dataMode: "demo"`는 Backend 없이 Frontend의 API 연동 로직을 확인하는 모드입니다. 설계 결정은 [ADR 0005](../../docs/decisions/0005-demo-data-source.md)에 있습니다.
+demo mode는 Backend 없이 Frontend의 API 연동 로직을 확인하는 모드입니다. 설계 결정은 [ADR 0005](../../docs/decisions/0005-demo-data-source.md)에 있습니다.
 
 demo 응답은 실제 API 결과가 아니며, Backend 동작이나 API 계약의 근거도 아닙니다.
 
@@ -11,18 +11,21 @@ demo 응답은 실제 API 결과가 아니며, Backend 동작이나 API 계약�
 ```json
 {
   "dataMode": "demo",
-  "apiBaseUrl": "/api/v1",
+  "allowedModes": ["demo"],
+  "apiBaseUrl": "",
   "environment": "local"
 }
 ```
 
-demo mode는 API 요청을 보내지 않으므로 `apiBaseUrl`은 쓰이지 않지만, 설정 형식상 필요합니다.
+demo mode는 API 요청을 보내지 않으므로, `allowedModes`에 `api`가 없으면 `apiBaseUrl`은 빈 문자열이어도 됩니다.
+
+실제 API와 바꿔 가며 보려면 `config.example.json`을 복사해 두 모드를 모두 허용하고, 상단 토글이나 `?mode=demo`로 고릅니다. 선택 규칙은 [ADR 0006](../../docs/decisions/0006-user-mode-selection.md)에 있습니다.
 
 ## 동작
 
 - `src/services/apiClient.ts`의 `apiRequest()`가 `fetch` 대신 `handleDemoRequest()`를 동적 import해 부릅니다. envelope 해석과 오류 처리는 api mode와 같은 코드를 지납니다.
 - OpenAPI의 13개 경로, 20개 operation을 처리합니다. 그 밖의 요청은 `501 DEMO_UNSUPPORTED_REQUEST`와 "demo adapter에 없는 요청입니다" 메시지로 응답합니다. 이 code는 demo 전용이며 API 계약에 없습니다.
-- 생성·수정·삭제는 세션 메모리에 남고, 새로고침하면 처음 데이터로 돌아갑니다.
+- 생성·수정·삭제는 세션 메모리에 남고, 새로고침하면 처음 데이터로 돌아갑니다. 모드를 전환해도 페이지를 다시 불러오므로 같습니다.
 - 새로 만든 Run은 시간표에 따라 `QUEUED`(4초) → `PREPARING`(5초) → `RUNNING`(18초, 처리 수 증가) → `FINISHED`로 바뀝니다. 길이는 `timeline.ts`의 `DEMO_RUN_TIMELINE`에서 조정합니다. 끝나면 모든 케이스가 실행에 성공하고, 5건마다 한 건은 판정이 기대와 다릅니다.
 
 | 파일 | 내용 |
