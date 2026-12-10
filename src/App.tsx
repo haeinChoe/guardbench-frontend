@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ViewType } from './types';
 import { AppHeader, type AppHeaderNavItem } from './components/layout/AppHeader';
+import { DataModeNotices } from './components/layout/DataModeNotices';
+import { DataModeToggle } from './components/layout/DataModeToggle';
 import { DashboardView } from './components/views/DashboardView';
 import { SuitesView } from './components/views/SuitesView';
 import { NewRunView } from './components/views/NewRunView';
@@ -8,7 +10,8 @@ import { RunsView } from './components/views/RunsView';
 import { ResultDetailView } from './components/views/ResultDetailView';
 import { RegressionSummaryEntry } from './components/views/RegressionSummaryEntry';
 import { RegressionDetailView } from './components/views/RegressionDetailView';
-import { getRuntimeConfig } from './config/runtimeConfig';
+import { clearStoredMode, saveStoredMode } from './config/modeSelection';
+import { getDefaultMode, getRuntimeConfig, type DataMode } from './config/runtimeConfig';
 import { LAYER_CLASS } from './config/layers';
 import {
   parseRoute,
@@ -20,8 +23,11 @@ import {
 import { useRegressionComparison } from './hooks/useRegressionComparison';
 import { useTheme } from './hooks/useTheme';
 import { shouldRefreshRegressionAfterRunFinished } from './hooks/regressionComparisonState';
+import { reloadPage } from './utils/reloadPage';
 
-export function App() {
+export function App({ modeSelectionRejected = false }: { modeSelectionRejected?: boolean }) {
+  const { dataMode, allowedModes } = getRuntimeConfig();
+  const [modeSwitchFailed, setModeSwitchFailed] = useState(false);
   const [route, setRoute] = useState<AppRoute>(() => parseRoute(window.location.pathname));
   const [rememberedRunId, setRememberedRunId] = useState(() => selectedRunIdForRoute(route, ''));
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -71,6 +77,14 @@ export function App() {
     navigate({ view: 'result', runId });
   };
 
+  // 이전 모드의 조회 결과와 demo 세션 상태가 섞이지 않도록 전환은 새로고침으로 적용한다.
+  const reloadIfStored = (stored: boolean) => {
+    if (stored) reloadPage();
+    else setModeSwitchFailed(true);
+  };
+  const handleSelectMode = (mode: DataMode) => reloadIfStored(saveStoredMode(mode));
+  const handleUseDefaultMode = () => reloadIfStored(clearStoredMode());
+
   const handleOpenRegression = () => {
     if (!selectedRunId) return;
     navigate({ view: 'regression', runId: selectedRunId });
@@ -112,15 +126,25 @@ export function App() {
         onNavigate={handleSelectView}
         theme={theme}
         onToggleTheme={toggleTheme}
+        modeToggle={allowedModes.length > 1 && (
+          <DataModeToggle modes={allowedModes} activeMode={dataMode} onSelect={handleSelectMode} />
+        )}
       />
 
       <main className="mx-auto w-full max-w-[1360px] px-4 pb-16 pt-6 sm:px-10 sm:pt-8">
-        {getRuntimeConfig().dataMode === 'demo' && (
+        {dataMode === 'demo' && (
           <div className="mb-5 flex items-center gap-2.5 rounded-md bg-warn-soft px-4 py-3 text-sm font-medium text-ink">
             <span aria-hidden="true" className="h-[9px] w-[9px] shrink-0 border-2 border-warn" />
             DEMO 데이터 모드입니다. 화면의 데모·정적 정보는 실제 API 결과가 아닙니다.
           </div>
         )}
+        <DataModeNotices
+          activeMode={dataMode}
+          defaultMode={getDefaultMode()}
+          selectionRejected={modeSelectionRejected}
+          switchFailed={modeSwitchFailed}
+          onUseDefault={handleUseDefaultMode}
+        />
         {currentView === 'invalid-run' && (
           <section role="alert" className="flex max-w-[640px] flex-col items-start gap-3 rounded-lg border border-line bg-panel p-6">
             <h1 className="m-0 text-xl font-semibold">잘못된 실행 주소입니다.</h1>

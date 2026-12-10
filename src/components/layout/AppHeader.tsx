@@ -16,6 +16,8 @@ interface AppHeaderProps {
   onNavigate: (view: ViewType) => void;
   theme: Theme;
   onToggleTheme: () => void;
+  /** 사용자가 고를 data mode가 둘 이상일 때만 넘긴다. */
+  modeToggle?: React.ReactNode;
 }
 
 const isPlainLeftClick = (event: React.MouseEvent) => (
@@ -36,6 +38,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   onNavigate,
   theme,
   onToggleTheme,
+  modeToggle,
 }) => {
   const linkHandler = (view: ViewType) => (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!isPlainLeftClick(event)) return;
@@ -77,7 +80,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2 sm:ml-0">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2 py-2 sm:ml-0">
+          {modeToggle}
           <button
             type="button"
             onClick={onToggleTheme}

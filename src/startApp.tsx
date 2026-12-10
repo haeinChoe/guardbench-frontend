@@ -10,9 +10,9 @@ export async function startApp(root: Root): Promise<void> {
   let screen: ReactNode;
   try {
     const config = await fetchRuntimeConfig();
-    const { dataMode } = selectDataMode(config);
+    const { dataMode, rejected } = selectDataMode(config);
     setRuntimeConfig({ ...config, dataMode }, config.dataMode);
-    screen = <App />;
+    screen = <App modeSelectionRejected={rejected} />;
   } catch (error) {
     screen = (
       <RuntimeConfigErrorScreen
