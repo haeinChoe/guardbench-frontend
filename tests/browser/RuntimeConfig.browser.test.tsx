@@ -19,8 +19,8 @@ const start = async (configResponse: () => Response) => {
   return stub;
 };
 
-const configJson = (dataMode: string) => () => new Response(
-  JSON.stringify({ dataMode, apiBaseUrl: '/configured/api', environment: 'test' }),
+const configJson = (dataMode: string, allowedModes: unknown = [dataMode]) => () => new Response(
+  JSON.stringify({ dataMode, allowedModes, apiBaseUrl: '/configured/api', environment: 'test' }),
   { headers: { 'Content-Type': 'application/json' } },
 );
 
@@ -39,6 +39,7 @@ test.each([
   ['a missing file', () => new Response('Not Found', { status: 404 }), '파일이 없습니다. (HTTP 404)'],
   ['invalid JSON', () => new Response('<!doctype html>'), 'JSON으로 해석할 수 없습니다.'],
   ['an invalid value', configJson('mock'), 'dataMode는 "api" 또는 "demo"여야 합니다.'],
+  ['an invalid allowed mode list', configJson('api', []), '비어 있지 않은 배열이어야 합니다.'],
 ])('shows the cause as an alert and does not start the app for %s', async (_, response, cause) => {
   const { requests } = await start(response);
 
