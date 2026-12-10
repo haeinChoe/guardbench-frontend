@@ -5,7 +5,7 @@ import { DATA_MODE_LABEL } from './dataModeLabels';
 interface DataModeNoticesProps {
   activeMode: DataMode;
   defaultMode: DataMode;
-  /** 허용되지 않은 선택이 있어 기본 모드로 시작했다. */
+  /** 허용되지 않은 선택이 있어 적용하지 않았다. */
   selectionRejected: boolean;
   /** 저장소를 쓸 수 없어 전환하지 못했다. */
   switchFailed: boolean;
@@ -24,7 +24,11 @@ export const DataModeNotices: React.FC<DataModeNoticesProps> = ({
   <>
     {selectionRejected && (
       <p className={noticeClass}>
-        선택한 데이터 모드는 이 환경에서 쓸 수 없어 기본 모드({DATA_MODE_LABEL[defaultMode]})로 시작했습니다.
+        선택한 데이터 모드는 이 환경에서 쓸 수 없어{' '}
+        {activeMode === defaultMode
+          ? `기본 모드(${DATA_MODE_LABEL[defaultMode]})`
+          : `저장해 둔 ${DATA_MODE_LABEL[activeMode]} 모드`}
+        로 시작했습니다.
       </p>
     )}
     {switchFailed && (

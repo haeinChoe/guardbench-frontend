@@ -134,6 +134,16 @@ test.each([
   expect(storedMode()).toBeNull();
 });
 
+test('ignores a ?mode= that is not allowed and starts in the stored mode', async () => {
+  window.localStorage.setItem(MODE_STORAGE_KEY, 'demo');
+  await start({ path: '/?mode=mock' });
+
+  await expect.element(page.getByText('선택한 데이터 모드는 이 환경에서 쓸 수 없어 저장해 둔 Demo 모드로 시작했습니다.')).toBeVisible();
+  await expect.element(demoBanner()).toBeVisible();
+  expect(window.location.search).toBe('');
+  expect(storedMode()).toBe('demo');
+});
+
 test.each([
   ['an error response', () => apiFailure(500, 'TEST_ERROR', '테스트 오류'), 'TEST_ERROR'],
   ['a network failure', (): Response => { throw new TypeError('Failed to fetch'); }, 'NETWORK_ERROR'],

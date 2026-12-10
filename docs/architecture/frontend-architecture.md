@@ -59,7 +59,7 @@ Views와 data-aware modal은 API service를 직접 호출할 수 있고 polling/
 - `runtimeConfig`는 앱 시작 때 `/config.json`을 `cache: 'no-store'`로 한 번 조회해 `dataMode`(`api` 또는 `demo`), `allowedModes`, `apiBaseUrl`, `environment`를 검증한다. 모르는 키는 무시한다.
 - `allowedModes`는 `api`와 `demo`만 중복 없이 담은 비어 있지 않은 배열이며 `dataMode`를 포함한다. `api`가 있으면 `apiBaseUrl`은 비어 있지 않아야 한다.
 - 네 값에는 기본값이 없다. 파일 없음, 네트워크 오류, JSON 오류와 형식 오류는 `App` 대신 `RuntimeConfigErrorScreen`을 표시한다.
-- `modeSelection`은 렌더링 전에 한 번, `?mode=` → `localStorage`의 `guardbench.dataMode` → 설정의 `dataMode` 순으로 모드를 정한다. `?mode=`는 읽은 뒤 `history.replaceState`로 주소에서 지우고, 허용된 값이면 저장한다. 허용되지 않은 선택은 저장값을 지우고 기본 모드를 쓰며 `App`이 이를 알린다. 저장소를 쓸 수 없으면 기본 모드를 쓴다.
+- `modeSelection`은 렌더링 전에 한 번, `?mode=` → `localStorage`의 `guardbench.dataMode` → 설정의 `dataMode` 순으로 모드를 정한다. `?mode=`는 읽은 뒤 `history.replaceState`로 주소에서 지우고, 허용된 값이면 저장한다. 허용되지 않은 `?mode=`는 그 요청만 무시하고 저장값이나 기본 모드를 쓴다. 저장값이 허용되지 않으면 지우고 기본 모드를 쓴다. 두 경우 모두 `App`이 이를 알린다. 저장소를 쓸 수 없으면 기본 모드를 쓴다.
 - `App`과 `apiClient`는 `getRuntimeConfig()`로 설정을 읽는다. 여기의 `dataMode`는 위에서 정한 이번 화면의 모드이고, 환경의 기본 모드는 `getDefaultMode()`가 돌려준다.
 - 허용 모드가 두 개 이상이면 `App`이 header에 `DataModeToggle`을 넣는다. 전환하면 선택을 저장하고 페이지를 다시 불러온다. 이전 모드의 조회 결과와 demo 세션 상태가 섞이지 않게 하기 위해서다.
 - `config.json`과 `version.json`은 배포 환경이 제공한다. `vite.config.ts`는 두 파일을 build 결과에서 제외한다. 로컬 개발은 `config.example.json`을 복사한 `public/config.json`을 쓴다.

@@ -61,14 +61,27 @@ test('replaces a stored choice that is not allowed when ?mode= is allowed', (t) 
   assert.equal(browser.stored(), 'api');
 });
 
-for (const requested of ['demo', 'mock', 'DEMO', '']) {
-  test(`rejects ?mode=${requested} outside the allowed modes and clears the stored choice`, (t) => {
-    const browser = installWindow(t, { path: `/?mode=${requested}`, stored: 'api' });
-    assert.deepEqual(selectDataMode(config('api', ['api'])), { dataMode: 'api', rejected: true });
-    assert.equal(browser.stored(), null);
+for (const requested of ['mock', 'DEMO', '']) {
+  test(`ignores only the request for ?mode=${requested} and keeps the allowed stored choice`, (t) => {
+    const browser = installWindow(t, { path: `/?mode=${requested}`, stored: 'demo' });
+    assert.deepEqual(selectDataMode(config('api')), { dataMode: 'demo', rejected: true });
+    assert.equal(browser.stored(), 'demo');
     assert.deepEqual(browser.replaced, ['/']);
   });
 }
+
+test('uses the default mode for a ?mode= that is not allowed when nothing is stored', (t) => {
+  const browser = installWindow(t, { path: '/?mode=demo' });
+  assert.deepEqual(selectDataMode(config('api', ['api'])), { dataMode: 'api', rejected: true });
+  assert.equal(browser.stored(), null);
+  assert.deepEqual(browser.replaced, ['/']);
+});
+
+test('deletes the stored choice when neither it nor ?mode= is allowed', (t) => {
+  const browser = installWindow(t, { path: '/?mode=mock', stored: 'demo' });
+  assert.deepEqual(selectDataMode(config('api', ['api'])), { dataMode: 'api', rejected: true });
+  assert.equal(browser.stored(), null);
+});
 
 test('rejects a stored choice outside the allowed modes and deletes it', (t) => {
   const browser = installWindow(t, { stored: 'demo' });

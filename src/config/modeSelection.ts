@@ -5,7 +5,7 @@ export const MODE_QUERY_PARAM = 'mode';
 
 export interface ModeSelection {
   dataMode: DataMode;
-  /** 허용되지 않은 선택이 있어 기본 모드로 시작했다. */
+  /** 허용되지 않은 선택이 있어 적용하지 않았다. */
   rejected: boolean;
 }
 
@@ -52,19 +52,22 @@ export function clearStoredMode(): boolean {
  * 이번 화면이 쓸 모드를 `?mode=` → 저장한 선택 → 환경 기본 모드 순으로 정한다.
  * 앱을 렌더링하기 전에 한 번 호출한다.
  *
- * - 허용되지 않은 선택은 적용하지 않고, 저장한 선택을 지운 뒤 기본 모드를 쓴다.
  * - `?mode=`로 고른 모드는 저장한다. 저장할 수 없으면 기본 모드를 쓴다.
+ * - 허용되지 않은 `?mode=`는 그 요청만 무시하고, 저장한 선택이나 기본 모드를 쓴다.
+ * - 저장한 선택이 허용되지 않으면 지우고 기본 모드를 쓴다.
  */
 export function selectDataMode({ dataMode, allowedModes }: RuntimeConfig): ModeSelection {
-  const requested = takeRequestedMode();
-  const candidate = requested ?? readStoredMode();
-  if (candidate === null) return { dataMode, rejected: false };
+  const findAllowed = (value: string | null) => allowedModes.find((mode) => mode === value);
 
-  const choice = allowedModes.find((mode) => mode === candidate);
-  if (!choice) {
-    clearStoredMode();
-    return { dataMode, rejected: true };
+  const requested = takeRequestedMode();
+  const requestedChoice = findAllowed(requested);
+  if (requestedChoice) {
+    return { dataMode: saveStoredMode(requestedChoice) ? requestedChoice : dataMode, rejected: false };
   }
-  if (requested !== null && !saveStoredMode(choice)) return { dataMode, rejected: false };
-  return { dataMode: choice, rejected: false };
+
+  const stored = readStoredMode();
+  const storedChoice = findAllowed(stored);
+  const storedRejected = stored !== null && !storedChoice;
+  if (storedRejected) clearStoredMode();
+  return { dataMode: storedChoice ?? dataMode, rejected: requested !== null || storedRejected };
 }

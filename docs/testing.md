@@ -117,7 +117,7 @@ stub handler는 예상하지 않은 요청을 명시적으로 실패시켜야 �
 
 `scripts/runtime-config.test.mjs`는 `/config.json`의 정상 값, 키별 누락·타입 오류·빈 문자열, `allowedModes`의 형식과 `dataMode` 포함 여부, `api`를 허용하지 않을 때의 빈 `apiBaseUrl`, 모르는 키 무시, 404·기타 HTTP 오류·네트워크 오류·JSON 오류를 검증한다.
 
-`scripts/mode-selection.test.mjs`는 `?mode=` → 저장값 → 기본 mode의 우선순위, `mode` 파라미터만 주소에서 지우는지, 허용되지 않은 선택의 거부와 저장값 삭제, 저장소를 쓸 수 없을 때 기본 mode를 쓰는지 검증한다.
+`scripts/mode-selection.test.mjs`는 `?mode=` → 저장값 → 기본 mode의 우선순위, `mode` 파라미터만 주소에서 지우는지, 허용되지 않은 `?mode=`를 무시하고 허용된 저장값을 유지하는지, 허용되지 않은 저장값의 삭제, 저장소를 쓸 수 없을 때 기본 mode를 쓰는지 검증한다.
 
 `RuntimeConfig.browser.test.tsx`는 설정을 읽지 못하면 원인을 담은 alert만 표시하고 API를 호출하지 않는지, `demo` mode에서만 DEMO banner가 보이는지, 요청이 설정의 `apiBaseUrl`로 가는지 확인한다.
 
