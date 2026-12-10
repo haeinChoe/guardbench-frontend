@@ -24,3 +24,4 @@
 | [0002](0002-explicit-api-and-demo-modes.md) | `APPROVED` | API와 demo mode를 명시적으로 구분하며 API 실패를 demo 성공으로 fallback하지 않는다. |
 | [0003](0003-server-owned-quality-gate.md) | `APPROVED` | Quality Gate 판정은 Backend가 소유하고 Frontend는 반환된 근거를 표시한다. |
 | [0004](0004-browser-component-testing.md) | `APPROVED` | UI component test는 Vitest Browser Mode와 Playwright Chromium을 사용한다. |
+| [0005](0005-demo-data-source.md) | `APPROVED` | demo mode는 `apiRequest` 경계의 fixture adapter로 API를 대신하며, 쓰기·진행 상태·예외 응답까지 흉내 낸다. |
