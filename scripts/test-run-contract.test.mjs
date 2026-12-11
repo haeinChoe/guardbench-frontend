@@ -62,13 +62,22 @@ test('detail preserves absent and unevaluated Gate states without inventing a pr
   const detail = { id: 901, testSuiteId: 1, target, status: 'FINISHED', testCaseCount: 1,
     progress: { processedTestCaseCount: 1, percent: 100 }, executionOutcome: 'COMPLETED',
     createdAt: '2026-09-04T00:00:00Z', startedAt: null, completedAt: null, updatedAt: '2026-09-04T00:00:00Z' };
-  for (const qualityGate of [null, { status: 'NOT_EVALUATED', metrics: null },
-    { status: 'FAIL', metrics: {
-      assertionPassRate: 0.5,
-      executionSuccessRate: 1,
-      assertion: { value: 0.5, threshold: 0.9, passed: false },
-      execution: { value: 1, threshold: 0.98, passed: true },
-    } }]) {
+  for (const qualityGate of [null, {
+    status: 'NOT_EVALUATED',
+    metrics: {
+      assertionPassRate: { value: null, gating: true, threshold: 0.95, passed: null },
+      executionSuccessRate: { value: 0, gating: false, threshold: null, passed: null },
+      responseReceiptRate: { value: 1 / 3, gating: false, threshold: null, passed: null },
+    },
+  },
+  {
+    status: 'FAIL',
+    metrics: {
+      assertionPassRate: { value: 0.5, gating: true, threshold: 0.9, passed: false },
+      executionSuccessRate: { value: 1, gating: true, threshold: 0.98, passed: true },
+      responseReceiptRate: { value: 1, gating: false, threshold: null, passed: null },
+    },
+  }]) {
     const response = { ...detail, qualityGate };
     respond(t, response);
     assert.deepEqual(await runs.getTestRunDetail(901), response);

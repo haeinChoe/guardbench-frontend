@@ -8,9 +8,9 @@ import { RequestErrorBanner } from '../common/RequestErrorBanner';
 import { formatFullDateTime, formatShortDateTime } from '../common/dateTime';
 import { progressStatusLabel } from '../common/statusLabels';
 import {
-  QUALITY_GATE_METRIC_PRESENTATION,
-  qualityGatePercentageLabels,
+  failedQualityGateEntries,
   qualityGatePresentation,
+  unmeasurableGatingMetricLabels,
 } from './qualityGatePresentation';
 
 interface RunsViewProps {
@@ -32,20 +32,21 @@ const FILTER_OPTIONS = [
 /** Quality Gate 상태. null이면 아직 평가 전이다. */
 const gateDisplayStatus = (run: TestRunListItemRes) => run.qualityGateStatus ?? 'NOT_EVALUATED_BEFORE_FINISH';
 
-/** 선택한 Run의 판정 근거 문장. 서버가 passed=false로 준 지표만 이유로 쓴다. */
+/** 선택한 Run의 판정 근거 문장. 서버가 passed=false로 준 반영 지표만 이유로 쓴다. */
 const gateReason = (run: TestRunListItemRes) => {
   if (run.status !== 'FINISHED') return '실행이 끝나면 서버가 Quality Gate를 판정합니다.';
   const metrics = run.qualityGateMetrics;
   if (run.qualityGateStatus === 'FAIL' && metrics) {
-    const failed = (Object.keys(QUALITY_GATE_METRIC_PRESENTATION) as Array<keyof typeof QUALITY_GATE_METRIC_PRESENTATION>)
-      .filter((key) => !metrics[key].passed)
-      .map((key) => {
-        const { valueLabel, thresholdLabel } = qualityGatePercentageLabels(metrics[key].value, metrics[key].threshold);
-        return `${QUALITY_GATE_METRIC_PRESENTATION[key].label} ${valueLabel}가 최소 기준 ${thresholdLabel}에 미달했습니다.`;
-      });
+    const failed = failedQualityGateEntries(metrics).map(
+      ({ label, valueLabel, thresholdLabel }) => `${label} ${valueLabel}가 최소 기준 ${thresholdLabel ?? '—'}에 미달했습니다.`,
+    );
     if (failed.length > 0) return failed.join(' ');
   }
-  if (run.qualityGateStatus === 'PASS' && metrics) return '두 기준을 모두 충족했습니다.';
+  if (run.qualityGateStatus === 'NOT_EVALUATED' && metrics) {
+    const unmeasurable = unmeasurableGatingMetricLabels(metrics);
+    if (unmeasurable.length > 0) return `${unmeasurable.join(', ')}을 측정할 수 없어 판정을 완료하지 못했습니다.`;
+  }
+  if (run.qualityGateStatus === 'PASS' && metrics) return '반영한 기준을 모두 충족했습니다.';
   return qualityGatePresentation(run.qualityGateStatus).missingMetricsDescription;
 };
 

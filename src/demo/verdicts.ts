@@ -1,6 +1,9 @@
 import type {
   EvaluationOutcome,
   EvaluatorMetricsRes,
+  QualityGateMetricPolicyReq,
+  QualityGateMetricRes,
+  QualityGateMetricsRes,
   QualityGateRes,
   TestRunResultAttentionType,
   TestRunResultDetailRes,
@@ -51,29 +54,56 @@ export const toResultDetail = (result: DemoResult): TestRunResultDetailRes => ({
   applicationResponse: result.applicationResponse,
 });
 
+const buildMetric = (
+  value: number | null,
+  policy: QualityGateMetricPolicyReq,
+): QualityGateMetricRes => {
+  if (!policy.gating) {
+    return { value, gating: false, threshold: null, passed: null };
+  }
+  const threshold = policy.threshold ?? null;
+  const passed = value !== null && threshold !== null ? value >= threshold : null;
+  return { value, gating: true, threshold, passed };
+};
+
 export const qualityGateOf = (run: DemoRun): QualityGateRes | null => {
   if (run.status !== 'FINISHED') return null;
-  const assertions = run.results.map(assertionStatusOf).filter((status) => status !== null);
-  if (assertions.length === 0) return { status: 'NOT_EVALUATED', metrics: null };
 
-  const metric = (value: number, threshold: number) => ({ value, threshold, passed: value >= threshold });
-  const assertion = metric(
-    assertions.filter((status) => status === 'PASS').length / assertions.length,
-    run.policy.assertionPassRate.threshold ?? 0.95,
-  );
-  const execution = metric(
-    run.results.filter((result) => result.executionStatus === 'SUCCEEDED').length / run.results.length,
-    run.policy.executionSuccessRate.threshold ?? 0.95,
-  );
-  return {
-    status: assertion.passed && execution.passed ? 'PASS' : 'FAIL',
-    metrics: {
-      assertionPassRate: assertion.value,
-      executionSuccessRate: execution.value,
-      assertion,
-      execution,
-    },
+  const results = run.results;
+  const preparationFailed = results.length === 0
+    || results.every((result) => result.executionStatus === 'NOT_STARTED');
+
+  const assertions = results.map(assertionStatusOf).filter((status) => status !== null);
+  const assertionValue = preparationFailed || assertions.length === 0
+    ? null
+    : assertions.filter((status) => status === 'PASS').length / assertions.length;
+  const executionValue = preparationFailed
+    ? null
+    : results.filter((result) => result.executionStatus === 'SUCCEEDED').length / results.length;
+  const responseReceiptValue = preparationFailed
+    ? null
+    : results.filter((result) => result.applicationResponse !== null).length / results.length;
+
+  const metrics: QualityGateMetricsRes = {
+    assertionPassRate: buildMetric(assertionValue, run.policy.assertionPassRate),
+    executionSuccessRate: buildMetric(executionValue, run.policy.executionSuccessRate),
+    responseReceiptRate: buildMetric(responseReceiptValue, run.policy.responseReceiptRate),
   };
+
+  const gatingMetrics = [
+    metrics.assertionPassRate,
+    metrics.executionSuccessRate,
+    metrics.responseReceiptRate,
+  ].filter((metric) => metric.gating);
+
+  let status: QualityGateRes['status'] = 'PASS';
+  if (gatingMetrics.some((metric) => metric.passed === false)) {
+    status = 'FAIL';
+  } else if (gatingMetrics.some((metric) => metric.value === null)) {
+    status = 'NOT_EVALUATED';
+  }
+
+  return { status, metrics };
 };
 
 export const evaluatorMetricsOf = (results: DemoResult[]): EvaluatorMetricsRes => {

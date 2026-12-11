@@ -39,6 +39,28 @@ test('a validation error carries field errors', async () => {
   await assert.rejects(createRun(9003), (error) => error.fieldErrors[0].field === 'target.model');
 });
 
+test('qualityGatePolicy validation rejects zero gating metrics and invalid thresholds', async () => {
+  const sendPolicy = (qualityGatePolicy) => apiRequest('/test-runs', {
+    method: 'POST',
+    body: JSON.stringify(runRequest(101, { qualityGatePolicy })),
+  });
+  await assert.rejects(sendPolicy({
+    assertionPassRate: { gating: false },
+    executionSuccessRate: { gating: false },
+    responseReceiptRate: { gating: false },
+  }), apiError(400, 'VALIDATION_ERROR'));
+  await assert.rejects(sendPolicy({
+    assertionPassRate: { gating: true },
+    executionSuccessRate: { gating: false },
+    responseReceiptRate: { gating: false },
+  }), apiError(400, 'VALIDATION_ERROR'));
+  await assert.rejects(sendPolicy({
+    assertionPassRate: { gating: false, threshold: 0.9 },
+    executionSuccessRate: { gating: true, threshold: 0.9 },
+    responseReceiptRate: { gating: false },
+  }), apiError(400, 'VALIDATION_ERROR'));
+});
+
 test('an unknown id is 404', async () => {
   await assert.rejects(apiRequest('/test-runs/999999'), apiError(404, 'TEST_RUN_NOT_FOUND'));
   await assert.rejects(apiRequest('/test-suites/999999'), apiError(404, 'TEST_SUITE_NOT_FOUND'));

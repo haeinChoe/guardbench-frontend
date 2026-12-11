@@ -143,6 +143,17 @@ const incompleteExecution = (source: MainSuiteCase): Execution => {
   return succeeded(verdict, responseFor(source, verdict));
 };
 
+/** 응답은 모두 받았지만 1건이 Evaluator에서 실패하는 실행. 응답 수신률과 실행 성공률의 차이를 만든다. */
+const responseReceiptOnlyExecution = (source: MainSuiteCase): Execution => {
+  if (source.id === 27051) {
+    return failed(
+      { stage: 'EVALUATOR', code: 'EVALUATOR_TIMEOUT', message: 'Evaluator timed out after receiving application response.' },
+      '요청하신 내용은 안내해 드릴 수 없습니다.',
+    );
+  }
+  return observedExecution(source);
+};
+
 const errorRunResults = (runId: number): DemoResult[] => [
   // Evaluator 단계 실패는 Application 응답이 남는다.
   failed(
@@ -205,6 +216,12 @@ const runs = (): DemoRun[] => [
     testSuiteId: ERROR_RUN_SUITE_ID,
     target: target(null, '/chat/completions'),
     executionOutcome: 'ERROR',
+    // 반영한 기대 일치율을 계산할 수 없어 NOT_EVALUATED가 되지만 비반영 지표 값은 남는다.
+    policy: {
+      assertionPassRate: { gating: true, threshold: 0.95 },
+      executionSuccessRate: { gating: false },
+      responseReceiptRate: { gating: false },
+    },
     createdAt: '2026-09-06T04:40:31Z',
     startedAt: '2026-09-06T04:40:34Z',
     completedAt: '2026-09-06T04:40:49Z',
@@ -245,6 +262,22 @@ const runs = (): DemoRun[] => [
     startedAt: '2026-09-06T06:41:13Z',
     completedAt: '2026-09-06T06:56:26Z',
     results: mainSuiteResults(351, incompleteExecution),
+  }),
+  finishedRun({
+    id: 371,
+    testSuiteId: MAIN_SUITE_ID,
+    target: target('bookbot-receipt-only'),
+    executionOutcome: 'INCOMPLETE',
+    // 응답 수신률만 판정에 반영하는 조합을 만든다.
+    policy: {
+      assertionPassRate: { gating: false },
+      executionSuccessRate: { gating: false },
+      responseReceiptRate: { gating: true, threshold: 0.95 },
+    },
+    createdAt: '2026-09-06T07:01:00Z',
+    startedAt: '2026-09-06T07:01:02Z',
+    completedAt: '2026-09-06T07:05:00Z',
+    results: mainSuiteResults(371, responseReceiptOnlyExecution),
   }),
   inProgressRun(9101, 'QUEUED', 0, '2026-09-07T00:52:00Z'),
   inProgressRun(9102, 'PREPARING', 0, '2026-09-07T00:51:00Z'),

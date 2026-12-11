@@ -53,22 +53,20 @@ export interface TestRunProgressRes {
 
 export interface QualityGateRes {
   status: QualityGateStatus;
-  metrics: QualityGateMetricsRes | null;
+  metrics: QualityGateMetricsRes;
 }
 
 export interface QualityGateMetricsRes {
-  /** @deprecated assertion.value를 사용합니다. */
-  assertionPassRate: number;
-  /** @deprecated execution.value를 사용합니다. */
-  executionSuccessRate: number;
-  assertion: QualityGateMetricRes;
-  execution: QualityGateMetricRes;
+  assertionPassRate: QualityGateMetricRes;
+  executionSuccessRate: QualityGateMetricRes;
+  responseReceiptRate: QualityGateMetricRes;
 }
 
 export interface QualityGateMetricRes {
-  value: number;
-  threshold: number;
-  passed: boolean;
+  value: number | null;
+  gating: boolean;
+  threshold: number | null;
+  passed: boolean | null;
 }
 
 export interface TestRunDetailRes {
