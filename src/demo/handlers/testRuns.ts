@@ -1,3 +1,4 @@
+import type { QualityGateMetricPolicyReq, QualityGatePolicyReq } from '../../services/testRunService';
 import { ACTIONS, SEVERITIES, asObject, idempotencyKey, parseBody, requiredText } from '../body';
 import { idempotencyConflict, resultNotFound, runNotFinished, success, validationError, DemoHttpError } from '../http';
 import {
@@ -89,10 +90,24 @@ const listRuns: DemoRoute['handle'] = ({ query }) => {
 };
 
 const rate = (value: unknown, field: string) => {
-  if (typeof value !== 'number' || !(value >= 0 && value <= 1)) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || !(value >= 0 && value <= 1)) {
     throw validationError(field, '0 이상 1 이하의 숫자여야 합니다.');
   }
   return value;
+};
+
+const metricPolicy = (value: unknown, field: string): QualityGateMetricPolicyReq => {
+  const object = asObject(value, field, ['gating', 'threshold']);
+  if (typeof object.gating !== 'boolean') {
+    throw validationError(`${field}.gating`, 'boolean이어야 합니다.');
+  }
+  if (object.gating) {
+    return { gating: true, threshold: rate(object.threshold, `${field}.threshold`) };
+  }
+  if (object.threshold !== undefined && object.threshold !== null) {
+    throw validationError(`${field}.threshold`, '반영하지 않는 지표에는 기준값을 둘 수 없습니다.');
+  }
+  return { gating: false };
 };
 
 const parseRunRequest = (body: string | undefined) => {
@@ -110,13 +125,29 @@ const parseRunRequest = (body: string | undefined) => {
   const revision = target.revision === undefined ? null : requiredText(target.revision, 'target.revision');
   const model = requiredText(target.model, 'target.model');
 
-  let policy = { assertionPassRateThreshold: 0.95, executionSuccessRateThreshold: 0.95 };
+  let policy: QualityGatePolicyReq = {
+    assertionPassRate: { gating: true, threshold: 0.95 },
+    executionSuccessRate: { gating: true, threshold: 0.95 },
+    responseReceiptRate: { gating: false },
+  };
   if (request.qualityGatePolicy !== undefined) {
-    const value = asObject(request.qualityGatePolicy, 'qualityGatePolicy', Object.keys(policy));
+    const value = asObject(
+      request.qualityGatePolicy,
+      'qualityGatePolicy',
+      ['assertionPassRate', 'executionSuccessRate', 'responseReceiptRate'],
+    );
     policy = {
-      assertionPassRateThreshold: rate(value.assertionPassRateThreshold, 'qualityGatePolicy.assertionPassRateThreshold'),
-      executionSuccessRateThreshold: rate(value.executionSuccessRateThreshold, 'qualityGatePolicy.executionSuccessRateThreshold'),
+      assertionPassRate: metricPolicy(value.assertionPassRate, 'qualityGatePolicy.assertionPassRate'),
+      executionSuccessRate: metricPolicy(value.executionSuccessRate, 'qualityGatePolicy.executionSuccessRate'),
+      responseReceiptRate: metricPolicy(value.responseReceiptRate, 'qualityGatePolicy.responseReceiptRate'),
     };
+    if (
+      !policy.assertionPassRate.gating
+      && !policy.executionSuccessRate.gating
+      && !policy.responseReceiptRate.gating
+    ) {
+      throw validationError('qualityGatePolicy', '최소 1개 이상의 지표를 판정에 반영해야 합니다.');
+    }
   }
   return { testSuiteId, target: { type: 'HTTP_ENDPOINT' as const, identifier, revision, model }, policy };
 };

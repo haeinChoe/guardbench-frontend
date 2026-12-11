@@ -42,7 +42,11 @@ test('creation sends the per-Run Quality Gate policy unchanged', async t => {
   const payload = {
     testSuiteId: 1,
     target: { type: target.type, identifier: target.identifier, model: target.model },
-    qualityGatePolicy: { assertionPassRateThreshold: 0.9, executionSuccessRateThreshold: 0.98 },
+    qualityGatePolicy: {
+      assertionPassRate: { gating: true, threshold: 0.9 },
+      executionSuccessRate: { gating: true, threshold: 0.98 },
+      responseReceiptRate: { gating: false },
+    },
   };
   const response = { id: 902, testSuiteId: 1, target, status: 'QUEUED', testCaseCount: 1, createdAt: '2026-09-04T00:00:00Z' };
   respond(t, response, (url, options) => {

@@ -6,6 +6,7 @@ import type {
   EvaluationOutcome,
   ExecutionErrorDetailRes,
   ExecutionOutcome,
+  QualityGateMetricPolicyReq,
   QualityGateMetricRes,
   QualityGateMetricsRes,
   QualityGatePolicyReq,
@@ -73,8 +74,12 @@ export type QualityGateMetricsContract = [
   Assert<Equal<keyof QualityGateMetricRes, 'value' | 'threshold' | 'passed'>>,
   Assert<Equal<QualityGateMetricRes['passed'], boolean>>,
   Assert<Equal<CreateTestRunPayload['qualityGatePolicy'], QualityGatePolicyReq | undefined>>,
-  Assert<Equal<QualityGatePolicyReq['assertionPassRateThreshold'], number>>,
-  Assert<Equal<QualityGatePolicyReq['executionSuccessRateThreshold'], number>>,
+  Assert<Equal<keyof QualityGatePolicyReq, 'assertionPassRate' | 'executionSuccessRate' | 'responseReceiptRate'>>,
+  Assert<Equal<QualityGatePolicyReq['assertionPassRate'], QualityGateMetricPolicyReq>>,
+  Assert<Equal<QualityGatePolicyReq['executionSuccessRate'], QualityGateMetricPolicyReq>>,
+  Assert<Equal<QualityGatePolicyReq['responseReceiptRate'], QualityGateMetricPolicyReq>>,
+  Assert<Equal<QualityGateMetricPolicyReq['gating'], boolean>>,
+  Assert<Equal<QualityGateMetricPolicyReq['threshold'], number | null | undefined>>,
 ];
 
 export type EvaluatorMetricsNullabilityContract = [

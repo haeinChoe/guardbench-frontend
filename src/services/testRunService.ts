@@ -16,9 +16,15 @@ export interface TargetReferenceRes {
   model: string;
 }
 
+export interface QualityGateMetricPolicyReq {
+  gating: boolean;
+  threshold?: number | null;
+}
+
 export interface QualityGatePolicyReq {
-  assertionPassRateThreshold: number;
-  executionSuccessRateThreshold: number;
+  assertionPassRate: QualityGateMetricPolicyReq;
+  executionSuccessRate: QualityGateMetricPolicyReq;
+  responseReceiptRate: QualityGateMetricPolicyReq;
 }
 
 export interface CreateTestRunPayload {

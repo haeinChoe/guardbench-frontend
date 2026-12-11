@@ -1,11 +1,59 @@
-import type { CreateTestRunPayload, QualityGatePolicyReq } from '../../services/testRunService';
+import type {
+  CreateTestRunPayload,
+  QualityGateMetricPolicyReq,
+  QualityGatePolicyReq,
+} from '../../services/testRunService';
 
-export type QualityGatePolicyField = 'assertionThreshold' | 'executionThreshold';
+export type QualityGatePolicyMetricKey = keyof QualityGatePolicyReq;
 
-export interface QualityGatePolicyDraft {
-  assertionThresholdPercent: string;
-  executionThresholdPercent: string;
+export type QualityGatePolicyField =
+  | 'gating'
+  | 'assertionThreshold'
+  | 'executionThreshold'
+  | 'responseReceiptThreshold';
+
+export interface QualityGateMetricDraft {
+  gating: boolean;
+  thresholdPercent: string;
 }
+
+export type QualityGatePolicyDraft = Record<QualityGatePolicyMetricKey, QualityGateMetricDraft>;
+
+export const QUALITY_GATE_POLICY_METRICS: ReadonlyArray<{
+  key: QualityGatePolicyMetricKey;
+  label: string;
+  field: Exclude<QualityGatePolicyField, 'gating'>;
+  defaultGating: boolean;
+  defaultPlaceholder: string;
+}> = [
+  {
+    key: 'assertionPassRate',
+    label: '기대 일치율',
+    field: 'assertionThreshold',
+    defaultGating: true,
+    defaultPlaceholder: '서버 기본값 95%',
+  },
+  {
+    key: 'executionSuccessRate',
+    label: '실행 성공률',
+    field: 'executionThreshold',
+    defaultGating: true,
+    defaultPlaceholder: '서버 기본값 95%',
+  },
+  {
+    key: 'responseReceiptRate',
+    label: '응답 수신률',
+    field: 'responseReceiptThreshold',
+    defaultGating: false,
+    defaultPlaceholder: '0~100 숫자 입력',
+  },
+];
+
+export const DEFAULT_QUALITY_GATE_POLICY_DRAFT: QualityGatePolicyDraft = {
+  assertionPassRate: { gating: true, thresholdPercent: '' },
+  executionSuccessRate: { gating: true, thresholdPercent: '' },
+  responseReceiptRate: { gating: false, thresholdPercent: '' },
+};
 
 export const QUALITY_GATE_PERCENT_MIN = 0;
 export const QUALITY_GATE_PERCENT_MAX = 100;
@@ -25,35 +73,72 @@ export const parseQualityGatePercent = (value: string) => {
     : null;
 };
 
-export const parseQualityGatePolicy = ({
-  assertionThresholdPercent,
-  executionThresholdPercent,
-}: QualityGatePolicyDraft): QualityGatePolicyParseResult => {
-  const assertion = assertionThresholdPercent.trim();
-  const execution = executionThresholdPercent.trim();
+export const isDefaultQualityGatePolicyDraft = (draft: QualityGatePolicyDraft): boolean => (
+  QUALITY_GATE_POLICY_METRICS.every(({ key, defaultGating }) => {
+    const entry = draft[key];
+    if (entry.gating !== defaultGating) return false;
+    return !entry.gating || entry.thresholdPercent.trim() === '';
+  })
+);
 
-  if (!assertion && !execution) return { ok: true, policy: null };
-  if (!assertion) {
-    return { ok: false, field: 'assertionThreshold', message: '기대 일치율 기준을 입력하거나 두 기준을 모두 비워 주세요.' };
-  }
-  if (!execution) {
-    return { ok: false, field: 'executionThreshold', message: '실행 성공률 기준을 입력하거나 두 기준을 모두 비워 주세요.' };
+export const parseQualityGatePolicy = (
+  draft: QualityGatePolicyDraft,
+): QualityGatePolicyParseResult => {
+  if (isDefaultQualityGatePolicyDraft(draft)) {
+    return { ok: true, policy: null };
   }
 
-  const assertionPercent = parseQualityGatePercent(assertion);
-  if (assertionPercent === null) {
-    return { ok: false, field: 'assertionThreshold', message: '기대 일치율 기준은 0% 이상 100% 이하의 숫자로 입력해 주세요.' };
+  const gatingCount = QUALITY_GATE_POLICY_METRICS.filter(({ key }) => draft[key].gating).length;
+  if (gatingCount === 0) {
+    return {
+      ok: false,
+      field: 'gating',
+      message: '최소 1개 이상의 지표를 판정에 반영해야 합니다.',
+    };
   }
-  const executionPercent = parseQualityGatePercent(execution);
-  if (executionPercent === null) {
-    return { ok: false, field: 'executionThreshold', message: '실행 성공률 기준은 0% 이상 100% 이하의 숫자로 입력해 주세요.' };
+
+  const resolved = new Map<QualityGatePolicyMetricKey, QualityGateMetricPolicyReq>();
+  for (const { key, label, field } of QUALITY_GATE_POLICY_METRICS) {
+    const metricDraft = draft[key];
+    if (!metricDraft.gating) {
+      resolved.set(key, { gating: false });
+      continue;
+    }
+
+    const raw = metricDraft.thresholdPercent.trim();
+    if (!raw) {
+      return {
+        ok: false,
+        field,
+        message: `${label} 최소 기준을 입력하거나 기본 설정을 유지해 주세요.`,
+      };
+    }
+
+    const percent = parseQualityGatePercent(raw);
+    if (percent === null) {
+      return {
+        ok: false,
+        field,
+        message: `${label} 기준은 0% 이상 100% 이하의 숫자로 입력해 주세요.`,
+      };
+    }
+
+    resolved.set(key, { gating: true, threshold: percent / 100 });
+  }
+
+  const assertionPassRate = resolved.get('assertionPassRate');
+  const executionSuccessRate = resolved.get('executionSuccessRate');
+  const responseReceiptRate = resolved.get('responseReceiptRate');
+  if (!assertionPassRate || !executionSuccessRate || !responseReceiptRate) {
+    throw new Error('Quality Gate 정책 지표 해석에 실패했습니다.');
   }
 
   return {
     ok: true,
     policy: {
-      assertionPassRateThreshold: assertionPercent / 100,
-      executionSuccessRateThreshold: executionPercent / 100,
+      assertionPassRate,
+      executionSuccessRate,
+      responseReceiptRate,
     },
   };
 };
@@ -62,14 +147,19 @@ export const qualityGatePolicySummary = (
   draft: QualityGatePolicyDraft,
   showValidationError: boolean,
 ) => {
-  const assertion = draft.assertionThresholdPercent.trim();
-  const execution = draft.executionThresholdPercent.trim();
-  if (!assertion && !execution) return '서버 기본 기준';
+  if (isDefaultQualityGatePolicyDraft(draft)) return '서버 기본 기준';
 
   const parsed = parseQualityGatePolicy(draft);
   if (!parsed.ok) return showValidationError ? '입력 확인 필요' : '기준 입력 중';
 
-  return `기대 일치율 ${Number(assertion)}% · 실행 성공률 ${Number(execution)}%`;
+  return QUALITY_GATE_POLICY_METRICS
+    .map(({ key, label }) => {
+      const metricDraft = draft[key];
+      return metricDraft.gating
+        ? `${label} ${Number(metricDraft.thresholdPercent.trim())}%`
+        : `${label} 미반영`;
+    })
+    .join(' · ');
 };
 
 export const buildCreateTestRunPayload = ({

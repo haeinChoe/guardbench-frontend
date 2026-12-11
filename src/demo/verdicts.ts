@@ -59,11 +59,11 @@ export const qualityGateOf = (run: DemoRun): QualityGateRes | null => {
   const metric = (value: number, threshold: number) => ({ value, threshold, passed: value >= threshold });
   const assertion = metric(
     assertions.filter((status) => status === 'PASS').length / assertions.length,
-    run.policy.assertionPassRateThreshold,
+    run.policy.assertionPassRate.threshold ?? 0.95,
   );
   const execution = metric(
     run.results.filter((result) => result.executionStatus === 'SUCCEEDED').length / run.results.length,
-    run.policy.executionSuccessRateThreshold,
+    run.policy.executionSuccessRate.threshold ?? 0.95,
   );
   return {
     status: assertion.passed && execution.passed ? 'PASS' : 'FAIL',

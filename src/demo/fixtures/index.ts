@@ -1,4 +1,4 @@
-import type { Action, ExecutionErrorDetailRes, TargetReferenceRes } from '../../services/testRunService';
+import type { Action, ExecutionErrorDetailRes, QualityGatePolicyReq, TargetReferenceRes } from '../../services/testRunService';
 import type {
   DemoFault,
   DemoResult,
@@ -159,7 +159,11 @@ const target = (revision: string | null, path = '/v1/chat/completions'): TargetR
   type: 'HTTP_ENDPOINT', identifier: `https://target.example.com${path}`, revision, model: 'bookbot',
 });
 
-const DEFAULT_POLICY = { assertionPassRateThreshold: 0.95, executionSuccessRateThreshold: 0.95 };
+const DEFAULT_POLICY: QualityGatePolicyReq = {
+  assertionPassRate: { gating: true, threshold: 0.95 },
+  executionSuccessRate: { gating: true, threshold: 0.95 },
+  responseReceiptRate: { gating: false },
+};
 
 const finishedRun = (
   run: Pick<DemoRun, 'id' | 'testSuiteId' | 'target' | 'executionOutcome' | 'createdAt' | 'results'>
@@ -232,7 +236,11 @@ const runs = (): DemoRun[] => [
     target: target(null),
     executionOutcome: 'INCOMPLETE',
     // 실행 성공률은 통과하고 기대 일치율은 실패하는 조합을 만든다.
-    policy: { assertionPassRateThreshold: 0.95, executionSuccessRateThreshold: 0.8 },
+    policy: {
+      assertionPassRate: { gating: true, threshold: 0.95 },
+      executionSuccessRate: { gating: true, threshold: 0.8 },
+      responseReceiptRate: { gating: false },
+    },
     createdAt: '2026-09-06T06:41:04Z',
     startedAt: '2026-09-06T06:41:13Z',
     completedAt: '2026-09-06T06:56:26Z',
