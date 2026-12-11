@@ -163,7 +163,7 @@ flowchart LR
 ```
 
 - form draft와 server mutation 상태를 분리한다.
-- request DTO는 `testSuiteId`, URL/model/선택 revision을 가진 단일 `target`, 선택적인 `qualityGatePolicy`를 지원한다. 화면은 두 threshold를 0~100%로 입력받아 함께 0~1로 변환하며, 둘 다 비우면 정책을 생략해 backend 기본값을 사용한다.
+- request DTO는 `testSuiteId`, URL/model/선택 revision을 가진 단일 `target`, 선택적인 `qualityGatePolicy`를 지원한다. 화면은 기대 일치율·실행 성공률·응답 수신률 세 지표마다 반영 여부(`gating`)와 0~100% 기준을 입력받아 0~1로 변환하며, 기본 설정을 유지하고 기준값을 비우면 정책을 생략해 backend 기본값을 사용한다.
 - 같은 논리적 재전송은 같은 key와 body를 사용하고 다른 body에 key를 재사용하지 않는다.
 - `202`를 실행 완료로 처리하지 않는다.
 - 현재는 response의 Run ID로 Result Detail identity를 이동한다. `apiClient`가 `Location` header를 노출하지 않으므로 header 보존은 남은 계약 격차다.
@@ -231,9 +231,9 @@ RunDetail
 - Application Response 외의 provider 원문, stack trace와 내부 예외 메시지는 별개 데이터이며 공개 결과로 추측하거나 보충하지 않는다.
 - results 또는 evaluator-metrics가 `TEST_RUN_NOT_FINISHED`를 반환하면 detail 상태를 다시 조회하고 진행 흐름으로 복귀한다.
 
-Quality Gate의 `assertion`과 `execution` evidence는 detail DTO에서 보존하고 `value`와 `threshold`만
+Quality Gate의 `assertionPassRate`, `executionSuccessRate`, `responseReceiptRate` evidence는 detail DTO에서 보존하고 `value`와 `threshold`만
 표시 단계에서 퍼센트로 변환한다. Gate status와 metric별 `passed`를 result page에서 재계산하지 않는다.
-실패 설명도 수치 비교가 아니라 backend의 `passed: false`를 기준으로 선택한다.
+실패 설명도 수치 비교가 아니라 backend의 `gating: true`와 `passed: false`를 기준으로 선택한다. 비반영 지표(`gating: false`)는 값만 표시한다.
 
 ## 10. Comparable Runs와 comparison 경계
 
@@ -381,7 +381,7 @@ feature-based 폴더, query library와 generated API package 도입은 이 문�
 반드시 포함할 대표 계약 조합은 다음과 같다.
 
 - 생성 payload에 Suite와 단일 Target만 포함하며 판정 설정을 추가하지 않음
-- `qualityGate: null`과 `NOT_EVALUATED + metrics: null`
+- `qualityGate: null`과 `NOT_EVALUATED`(비반영·`value: null` 지표 포함)
 - execution failure와 assertion FAIL 분리
 - verdict/assertion/outcome nullable 조합
 - result filter empty와 전체 empty 구분
