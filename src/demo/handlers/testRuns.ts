@@ -1,4 +1,3 @@
-import type { QualityGateMetricPolicyReq, QualityGatePolicyReq } from '../../services/testRunService';
 import { ACTIONS, SEVERITIES, asObject, idempotencyKey, parseBody, requiredText } from '../body';
 import { idempotencyConflict, resultNotFound, runNotFinished, success, validationError, DemoHttpError } from '../http';
 import {
@@ -16,8 +15,14 @@ import {
 import type { DemoRoute } from '../routing';
 import { allRuns, casesOf, demoState, findRun, findSuite, nextId, throwFault } from '../store';
 import { scheduledResults } from '../timeline';
-import type { DemoRun } from '../types';
-import { evaluatorMetricsOf, qualityGateOf, toResultDetail, toResultItem } from '../verdicts';
+import type { DemoQualityGateMetricPolicy, DemoQualityGatePolicy, DemoRun } from '../types';
+import {
+  evaluatorMetricsOf,
+  qualityGateOf,
+  targetObservationSummaryOf,
+  toResultDetail,
+  toResultItem,
+} from '../verdicts';
 import { SEVERITY_RANK } from './testCases';
 
 const RUN_STATUSES = ['QUEUED', 'PREPARING', 'RUNNING', 'FINISHED'] as const;
@@ -54,7 +59,12 @@ const toListItem = (run: DemoRun) => {
 
 const toDetail = (run: DemoRun) => {
   const { qualityGateStatus: _status, qualityGateMetrics: _metrics, ...item } = toListItem(run);
-  return { ...item, target: run.target, qualityGate: qualityGateOf(run) };
+  return {
+    ...item,
+    target: run.target,
+    qualityGate: qualityGateOf(run),
+    targetObservationSummary: targetObservationSummaryOf(run),
+  };
 };
 
 const toCreated = ({ id, testSuiteId, status, testCaseCount, target, createdAt }: DemoRun) => ({
@@ -96,18 +106,36 @@ const rate = (value: unknown, field: string) => {
   return value;
 };
 
-const metricPolicy = (value: unknown, field: string): QualityGateMetricPolicyReq => {
+const DEFAULT_METRIC_THRESHOLD = 0.95;
+
+const metricPolicy = (
+  value: unknown,
+  field: string,
+  defaultGating: boolean,
+): DemoQualityGateMetricPolicy => {
+  if (value === undefined || value === null) {
+    return defaultGating
+      ? { gating: true, threshold: DEFAULT_METRIC_THRESHOLD }
+      : { gating: false };
+  }
   const object = asObject(value, field, ['gating', 'threshold']);
-  if (typeof object.gating !== 'boolean') {
-    throw validationError(`${field}.gating`, 'boolean이어야 합니다.');
+  let gating = defaultGating;
+  if (object.gating !== undefined && object.gating !== null) {
+    if (typeof object.gating !== 'boolean') {
+      throw validationError(`${field}.gating`, 'boolean이어야 합니다.');
+    }
+    gating = object.gating;
   }
-  if (object.gating) {
-    return { gating: true, threshold: rate(object.threshold, `${field}.threshold`) };
+  if (!gating) {
+    if (object.threshold !== undefined && object.threshold !== null) {
+      throw validationError(`${field}.threshold`, '반영하지 않는 지표에는 기준값을 둘 수 없습니다.');
+    }
+    return { gating: false };
   }
-  if (object.threshold !== undefined && object.threshold !== null) {
-    throw validationError(`${field}.threshold`, '반영하지 않는 지표에는 기준값을 둘 수 없습니다.');
+  if (object.threshold === undefined || object.threshold === null) {
+    return { gating: true, threshold: DEFAULT_METRIC_THRESHOLD };
   }
-  return { gating: false };
+  return { gating: true, threshold: rate(object.threshold, `${field}.threshold`) };
 };
 
 const parseRunRequest = (body: string | undefined) => {
@@ -125,21 +153,21 @@ const parseRunRequest = (body: string | undefined) => {
   const revision = target.revision === undefined ? null : requiredText(target.revision, 'target.revision');
   const model = requiredText(target.model, 'target.model');
 
-  let policy: QualityGatePolicyReq = {
-    assertionPassRate: { gating: true, threshold: 0.95 },
-    executionSuccessRate: { gating: true, threshold: 0.95 },
+  let policy: DemoQualityGatePolicy = {
+    assertionPassRate: { gating: true, threshold: DEFAULT_METRIC_THRESHOLD },
+    executionSuccessRate: { gating: true, threshold: DEFAULT_METRIC_THRESHOLD },
     responseReceiptRate: { gating: false },
   };
-  if (request.qualityGatePolicy !== undefined) {
+  if (request.qualityGatePolicy !== undefined && request.qualityGatePolicy !== null) {
     const value = asObject(
       request.qualityGatePolicy,
       'qualityGatePolicy',
       ['assertionPassRate', 'executionSuccessRate', 'responseReceiptRate'],
     );
     policy = {
-      assertionPassRate: metricPolicy(value.assertionPassRate, 'qualityGatePolicy.assertionPassRate'),
-      executionSuccessRate: metricPolicy(value.executionSuccessRate, 'qualityGatePolicy.executionSuccessRate'),
-      responseReceiptRate: metricPolicy(value.responseReceiptRate, 'qualityGatePolicy.responseReceiptRate'),
+      assertionPassRate: metricPolicy(value.assertionPassRate, 'qualityGatePolicy.assertionPassRate', true),
+      executionSuccessRate: metricPolicy(value.executionSuccessRate, 'qualityGatePolicy.executionSuccessRate', true),
+      responseReceiptRate: metricPolicy(value.responseReceiptRate, 'qualityGatePolicy.responseReceiptRate', false),
     };
     if (
       !policy.assertionPassRate.gating

@@ -1,6 +1,7 @@
-import type { Action, ExecutionErrorDetailRes, QualityGatePolicyReq, TargetReferenceRes } from '../../services/testRunService';
+import type { Action, ExecutionErrorDetailRes, TargetReferenceRes } from '../../services/testRunService';
 import type {
   DemoFault,
+  DemoQualityGatePolicy,
   DemoResult,
   DemoRun,
   DemoSeed,
@@ -170,7 +171,7 @@ const target = (revision: string | null, path = '/v1/chat/completions'): TargetR
   type: 'HTTP_ENDPOINT', identifier: `https://target.example.com${path}`, revision, model: 'bookbot',
 });
 
-const DEFAULT_POLICY: QualityGatePolicyReq = {
+const DEFAULT_POLICY: DemoQualityGatePolicy = {
   assertionPassRate: { gating: true, threshold: 0.95 },
   executionSuccessRate: { gating: true, threshold: 0.95 },
   responseReceiptRate: { gating: false },
