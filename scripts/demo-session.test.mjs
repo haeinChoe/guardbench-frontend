@@ -146,3 +146,36 @@ test('fixed in-progress runs do not move with time', async (t) => {
   assert.equal((await data('/test-runs/9101')).status, 'QUEUED');
   assert.equal((await data('/test-runs/9103')).progress.processedTestCaseCount, 12);
 });
+
+test('partial qualityGatePolicy fills metric defaults on finish and matches equivalent idempotency key', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-10-01T00:00:00Z') });
+  const { queuedMs, preparingMs, runningMs } = demo.timeline;
+  const created = await send(202, 'POST', '/test-runs', {
+    headers: { 'Idempotency-Key': 'partial-policy-1' },
+    body: runRequest(101, {
+      qualityGatePolicy: {
+        executionSuccessRate: { threshold: 0.9 },
+        responseReceiptRate: { gating: true },
+      },
+    }),
+  });
+  const equivalent = await send(202, 'POST', '/test-runs', {
+    headers: { 'Idempotency-Key': 'partial-policy-1' },
+    body: runRequest(101, {
+      qualityGatePolicy: {
+        assertionPassRate: { gating: true, threshold: 0.95 },
+        executionSuccessRate: { gating: true, threshold: 0.9 },
+        responseReceiptRate: { gating: true, threshold: 0.95 },
+      },
+    }),
+  });
+  assert.equal(equivalent.id, created.id);
+
+  t.mock.timers.tick(queuedMs + preparingMs + runningMs);
+  const finished = await data(`/test-runs/${created.id}`);
+  assert.deepEqual(finished.qualityGate.metrics.assertionPassRate.gating, true);
+  assert.deepEqual(finished.qualityGate.metrics.assertionPassRate.threshold, 0.95);
+  assert.deepEqual(finished.qualityGate.metrics.executionSuccessRate.threshold, 0.9);
+  assert.deepEqual(finished.qualityGate.metrics.responseReceiptRate.gating, true);
+  assert.deepEqual(finished.qualityGate.metrics.responseReceiptRate.threshold, 0.95);
+});

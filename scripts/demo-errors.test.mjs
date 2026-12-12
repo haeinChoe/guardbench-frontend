@@ -39,7 +39,7 @@ test('a validation error carries field errors', async () => {
   await assert.rejects(createRun(9003), (error) => error.fieldErrors[0].field === 'target.model');
 });
 
-test('qualityGatePolicy validation rejects zero gating metrics and invalid thresholds', async () => {
+test('qualityGatePolicy validation rejects zero effective gating metrics, non-gating thresholds, and out-of-range values', async () => {
   const sendPolicy = (qualityGatePolicy) => apiRequest('/test-runs', {
     method: 'POST',
     body: JSON.stringify(runRequest(101, { qualityGatePolicy })),
@@ -49,15 +49,21 @@ test('qualityGatePolicy validation rejects zero gating metrics and invalid thres
     executionSuccessRate: { gating: false },
     responseReceiptRate: { gating: false },
   }), apiError(400, 'VALIDATION_ERROR'));
+  // responseReceiptRate 기본 반영 여부가 false이므로 반영 0개로 거부된다.
   await assert.rejects(sendPolicy({
-    assertionPassRate: { gating: true },
+    assertionPassRate: { gating: false },
     executionSuccessRate: { gating: false },
-    responseReceiptRate: { gating: false },
+  }), apiError(400, 'VALIDATION_ERROR'));
+  await assert.rejects(sendPolicy({
+    responseReceiptRate: { threshold: 0.9 },
   }), apiError(400, 'VALIDATION_ERROR'));
   await assert.rejects(sendPolicy({
     assertionPassRate: { gating: false, threshold: 0.9 },
     executionSuccessRate: { gating: true, threshold: 0.9 },
     responseReceiptRate: { gating: false },
+  }), apiError(400, 'VALIDATION_ERROR'));
+  await assert.rejects(sendPolicy({
+    executionSuccessRate: { threshold: 1.1 },
   }), apiError(400, 'VALIDATION_ERROR'));
 });
 

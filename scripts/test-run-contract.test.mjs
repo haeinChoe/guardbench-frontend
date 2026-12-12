@@ -38,14 +38,13 @@ test('creation can omit the policy while preserving the idempotency key', async 
   assert.deepEqual(await runs.createTestRun(payload, 'attempt-1'), response);
 });
 
-test('creation sends the per-Run Quality Gate policy unchanged', async t => {
+test('creation sends the partial or explicit per-Run Quality Gate policy unchanged', async t => {
   const payload = {
     testSuiteId: 1,
     target: { type: target.type, identifier: target.identifier, model: target.model },
     qualityGatePolicy: {
-      assertionPassRate: { gating: true, threshold: 0.9 },
-      executionSuccessRate: { gating: true, threshold: 0.98 },
-      responseReceiptRate: { gating: false },
+      executionSuccessRate: { threshold: 0.9 },
+      responseReceiptRate: { gating: true },
     },
   };
   const response = { id: 902, testSuiteId: 1, target, status: 'QUEUED', testCaseCount: 1, createdAt: '2026-09-04T00:00:00Z' };
