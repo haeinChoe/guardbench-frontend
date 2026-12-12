@@ -56,9 +56,9 @@ TC는 TestCase id입니다.
 | Run 결과 | `COMPLETED` | Run 301, 331 |
 | | `ERROR` | Run 51 |
 | | `INCOMPLETE` | Run 351 |
-| Quality Gate | `PASS` | Run 301 |
-| | `FAIL` | Run 331, 351 |
-| | `NOT_EVALUATED` | Run 51 |
+| Quality Gate | `PASS` | Run 301 (기본 정책), Run 371 (응답 수신률만 반영) |
+| | `FAIL` | Run 331, 351 (반영 지표 기준 미달) |
+| | `NOT_EVALUATED` | Run 51 (반영한 기대 일치율이 `null`, 비반영 지표 값은 표시) |
 | 실행 결과 | `SUCCEEDED` | Run 301 |
 | | `FAILED` | Run 351 TC 26301, Run 51 |
 | | `TIMED_OUT` | Run 351 TC 27051 |
@@ -68,6 +68,7 @@ TC는 TestCase id입니다.
 | | `APPLICATION_TARGET` / `PROVIDER_UNAVAILABLE` | Run 351 TC 26301 |
 | | `APPLICATION_TARGET` / `PROVIDER_TIMEOUT` | Run 351 TC 27051 |
 | | `EVALUATOR` / `EVALUATOR_CONFIGURATION_INVALID` | Run 51 TC 1 (Application 응답이 남음) |
+| | `EVALUATOR` / `EVALUATOR_TIMEOUT` | Run 371 TC 27051 (Application 응답이 남음) |
 | assertion | `PASS` | Run 301 |
 | | `FAIL` | Run 331 |
 | | `null` | Run 351 TC 26301, 27051, 27201 |
@@ -122,6 +123,7 @@ OpenAPI의 나머지 오류 code는 요청 조건에 따라 실제 API처럼 응
 | Run 331의 판정 | 원본. 원본에서 실행에 실패한 케이스는 `BLOCK`으로 채움 |
 | Run 301의 판정 | 모두 기대와 같도록 구성 |
 | Run 351 | Run 331 판정을 바탕으로 변화 4건, `TIMED_OUT`, `NOT_STARTED`를 작성 |
+| Run 371 | Run 331 판정에 `EVALUATOR_TIMEOUT` 1건을 넣어 응답 수신률만 반영하는 정책으로 작성 |
 | Run 51의 실패 코드 | 원본 |
 | Run 9101–9103 | 직접 작성 |
 

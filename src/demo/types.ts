@@ -2,7 +2,6 @@ import type {
   Action,
   ExecutionErrorDetailRes,
   ExecutionOutcome,
-  QualityGatePolicyReq,
   Severity,
   TargetReferenceRes,
   TestExecutionResultStatus,
@@ -43,12 +42,23 @@ export interface DemoResult extends DemoTestCaseDefinition {
   applicationResponse: string | null;
 }
 
+export interface DemoQualityGateMetricPolicy {
+  gating: boolean;
+  threshold?: number;
+}
+
+export interface DemoQualityGatePolicy {
+  assertionPassRate: DemoQualityGateMetricPolicy;
+  executionSuccessRate: DemoQualityGateMetricPolicy;
+  responseReceiptRate: DemoQualityGateMetricPolicy;
+}
+
 export interface DemoRun {
   id: number;
   testSuiteId: number;
   testCaseCount: number;
   target: TargetReferenceRes;
-  policy: QualityGatePolicyReq;
+  policy: DemoQualityGatePolicy;
   createdAt: string;
   status: TestRunStatus;
   processedTestCaseCount: number;

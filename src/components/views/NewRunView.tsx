@@ -6,11 +6,15 @@ import { RequestErrorBanner } from '../common/RequestErrorBanner';
 import {
   buildCreateTestRunPayload,
   createTestRunPayloadFingerprint,
+  DEFAULT_QUALITY_GATE_POLICY_DRAFT,
   parseQualityGatePolicy,
   QUALITY_GATE_PERCENT_MAX,
   QUALITY_GATE_PERCENT_MIN,
+  QUALITY_GATE_POLICY_METRICS,
   qualityGatePolicySummary,
+  type QualityGatePolicyDraft,
   type QualityGatePolicyField,
+  type QualityGatePolicyMetricKey,
 } from './newRunForm';
 
 interface NewRunViewProps {
@@ -67,8 +71,7 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
   const [endpoint, setEndpoint] = useState('');
   const [revision, setRevision] = useState('');
   const [model, setModel] = useState('');
-  const [assertionThresholdPercent, setAssertionThresholdPercent] = useState('');
-  const [executionThresholdPercent, setExecutionThresholdPercent] = useState('');
+  const [policyDraft, setPolicyDraft] = useState<QualityGatePolicyDraft>(DEFAULT_QUALITY_GATE_POLICY_DRAFT);
   const [validation, setValidation] = useState<RunValidation | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
@@ -76,8 +79,10 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
   const suiteRef = useRef<HTMLSelectElement>(null);
   const endpointRef = useRef<HTMLInputElement>(null);
   const modelRef = useRef<HTMLInputElement>(null);
+  const assertionGatingRef = useRef<HTMLInputElement>(null);
   const assertionThresholdRef = useRef<HTMLInputElement>(null);
   const executionThresholdRef = useRef<HTMLInputElement>(null);
+  const responseReceiptThresholdRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let active = true;
@@ -108,16 +113,12 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
   const normalizedEndpoint = endpoint.trim();
   const normalizedRevision = revision.trim();
   const normalizedModel = model.trim();
-  const parsedQualityGatePolicy = parseQualityGatePolicy({
-    assertionThresholdPercent,
-    executionThresholdPercent,
-  });
-  const policyValidationVisible = validation?.field === 'assertionThreshold'
-    || validation?.field === 'executionThreshold';
-  const policySummary = qualityGatePolicySummary({
-    assertionThresholdPercent,
-    executionThresholdPercent,
-  }, policyValidationVisible);
+  const parsedQualityGatePolicy = parseQualityGatePolicy(policyDraft);
+  const policyValidationVisible = validation?.field === 'gating'
+    || validation?.field === 'assertionThreshold'
+    || validation?.field === 'executionThreshold'
+    || validation?.field === 'responseReceiptThreshold';
+  const policySummary = qualityGatePolicySummary(policyDraft, policyValidationVisible);
   const canSubmit = !submitting && !suiteLoading && suites.length > 0;
 
   const failValidation = (field: RunValidationField, message: string) => {
@@ -127,8 +128,10 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
         suite: suiteRef.current,
         endpoint: endpointRef.current,
         model: modelRef.current,
+        gating: assertionGatingRef.current,
         assertionThreshold: assertionThresholdRef.current,
         executionThreshold: executionThresholdRef.current,
+        responseReceiptThreshold: responseReceiptThresholdRef.current,
       }[field];
       target?.focus();
     });
@@ -232,19 +235,77 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
           <fieldset className="m-0 flex flex-col gap-4 border-0 p-0 pt-6">
             <legend className="float-left mb-1 w-full p-0">
               <span className="gb-section-title block">Quality Gate 기준</span>
-              <span className="mt-1 block text-[13px] text-sub">이번 Test Run을 통과시키기 위한 최소 비율입니다. 두 값을 모두 비워두면 서버 기본 기준을 사용합니다.</span>
+              <span className="mt-1 block text-[13px] text-sub">
+                판정에 반영할 지표와 최소 기준을 정합니다. 입력칸을 비워 두면 서버 기본 기준을 사용합니다.
+              </span>
             </legend>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div>
-                <label htmlFor="run-assertion-threshold" className={labelClass}>기대 일치율 최소 기준 (%) <span className="text-sub">선택</span></label>
-                <input ref={assertionThresholdRef} id="run-assertion-threshold" type="number" inputMode="decimal" min={QUALITY_GATE_PERCENT_MIN} max={QUALITY_GATE_PERCENT_MAX} step="0.01" value={assertionThresholdPercent} onChange={(event) => { setAssertionThresholdPercent(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'assertionThreshold'} aria-describedby={validation?.field === 'assertionThreshold' ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'} placeholder="서버 기본값 95%" className={`${fieldClass} tabular-nums`} />
-              </div>
-              <div>
-                <label htmlFor="run-execution-threshold" className={labelClass}>실행 성공률 최소 기준 (%) <span className="text-sub">선택</span></label>
-                <input ref={executionThresholdRef} id="run-execution-threshold" type="number" inputMode="decimal" min={QUALITY_GATE_PERCENT_MIN} max={QUALITY_GATE_PERCENT_MAX} step="0.01" value={executionThresholdPercent} onChange={(event) => { setExecutionThresholdPercent(event.target.value); setValidation(null); }} aria-invalid={validation?.field === 'executionThreshold'} aria-describedby={validation?.field === 'executionThreshold' ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'} placeholder="서버 기본값 95%" className={`${fieldClass} tabular-nums`} />
-              </div>
+            <div className="flex flex-col divide-y divide-line rounded-md border border-line bg-panel">
+              {QUALITY_GATE_POLICY_METRICS.map(({ key, label, field, placeholderWhenGating }) => {
+                const metricDraft = policyDraft[key];
+                const gatingId = `run-${key}-gating`;
+                const thresholdId = `run-${key}-threshold`;
+                const thresholdInvalid = validation?.field === field;
+                const gatingInvalid = validation?.field === 'gating';
+                const refMap: Record<QualityGatePolicyMetricKey, React.RefObject<HTMLInputElement | null>> = {
+                  assertionPassRate: assertionThresholdRef,
+                  executionSuccessRate: executionThresholdRef,
+                  responseReceiptRate: responseReceiptThresholdRef,
+                };
+                return (
+                  <div key={key} className="grid items-end gap-4 p-4 sm:grid-cols-[minmax(0,1fr)_200px]">
+                    <label htmlFor={gatingId} className="flex cursor-pointer items-center gap-2.5 self-center text-sm font-medium text-ink">
+                      <input
+                        ref={key === 'assertionPassRate' ? assertionGatingRef : undefined}
+                        id={gatingId}
+                        type="checkbox"
+                        checked={metricDraft.gating}
+                        onChange={(event) => {
+                          const checked = event.target.checked;
+                          setPolicyDraft((current) => ({
+                            ...current,
+                            [key]: { ...current[key], gating: checked },
+                          }));
+                          setValidation(null);
+                        }}
+                        aria-invalid={gatingInvalid}
+                        aria-describedby={gatingInvalid ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'}
+                        className="h-4 w-4 accent-accent"
+                      />
+                      <span>{label} 판정 반영</span>
+                    </label>
+                    <div>
+                      <label htmlFor={thresholdId} className={labelClass}>{label} 최소 기준 (%)</label>
+                      <input
+                        ref={refMap[key]}
+                        id={thresholdId}
+                        type="number"
+                        inputMode="decimal"
+                        min={QUALITY_GATE_PERCENT_MIN}
+                        max={QUALITY_GATE_PERCENT_MAX}
+                        step="0.01"
+                        disabled={!metricDraft.gating}
+                        value={metricDraft.thresholdPercent}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          setPolicyDraft((current) => ({
+                            ...current,
+                            [key]: { ...current[key], thresholdPercent: value },
+                          }));
+                          setValidation(null);
+                        }}
+                        aria-invalid={thresholdInvalid}
+                        aria-describedby={thresholdInvalid ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'}
+                        placeholder={metricDraft.gating ? placeholderWhenGating : '판정 미반영'}
+                        className={`${fieldClass} tabular-nums disabled:cursor-not-allowed disabled:bg-canvas disabled:text-off`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <p id="quality-gate-policy-help" className="m-0 text-xs text-sub">직접 설정하려면 두 기준을 모두 입력해 주세요. 입력한 기준은 이 Run의 최종 판정 근거로 저장됩니다.</p>
+            <p id="quality-gate-policy-help" className="m-0 text-xs text-sub">
+              최소 1개 이상의 지표를 판정에 반영해야 합니다. 반영하는 지표의 기준을 비워 두면 서버 기본값이 적용되며, 반영하지 않는 지표도 결과 화면에 값이 표시됩니다.
+            </p>
           </fieldset>
         </form>
 

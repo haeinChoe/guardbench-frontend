@@ -100,10 +100,10 @@ stub handler는 예상하지 않은 요청을 명시적으로 실패시켜야 �
 `QualityGateEvidence.browser.test.tsx`는 status 표현과 서버 판정 근거가 실제 DOM에서 일관되게 연결되는지 검증한다.
 
 - FAIL 제목 아래 문장이 기준 미달 metric을 먼저 말하는지
-- `Quality Gate 판정 근거` 목록의 기대 일치율·실행 성공률 현재값, 최소 기준과 `passed` 기반 기준 충족·미달
+- `Quality Gate 판정 근거` 목록의 기대 일치율·실행 성공률·응답 수신률 현재값, 반영 여부(`판정 미반영`), 최소 기준과 `passed` 기반 기준 충족·미달·`판정 불가`
 - 진행 중인 Run에서 Gate 제목 대신 진행 단계 제목 표시
 - `passed`를 value와 threshold로 다시 계산하지 않는 표시 계약
-- metrics가 없는 상태에서 수치를 발명하지 않고 상태별 안내 문구 표시
+- `NOT_EVALUATED`에서도 세 지표 값을 표시하고 `value: null`이면 `측정 불가`로 표시하며, metrics가 없는 평가 전 상태에서는 수치를 발명하지 않고 안내 문구 표시
 
 ## 8. 화면 셸과 테마 사례
 

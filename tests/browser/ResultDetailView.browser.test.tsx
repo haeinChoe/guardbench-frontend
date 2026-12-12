@@ -57,10 +57,9 @@ test('result pagination uses 20-item pages, supports page buttons and recovers a
         qualityGate: {
           status: 'PASS',
           metrics: {
-            assertionPassRate: 1,
-            executionSuccessRate: 1,
-            assertion: { value: 1, threshold: 0.95, passed: true },
-            execution: { value: 1, threshold: 0.95, passed: true },
+            assertionPassRate: { value: 1, gating: true, threshold: 0.95, passed: true },
+            executionSuccessRate: { value: 1, gating: true, threshold: 0.95, passed: true },
+            responseReceiptRate: { value: 1, gating: false, threshold: null, passed: null },
           },
         },
         createdAt: '2026-09-06T00:00:00Z',
@@ -341,10 +340,9 @@ test('result case panel opens beside the list, moves focus to its heading and re
         qualityGate: {
           status: 'FAIL',
           metrics: {
-            assertionPassRate: 0,
-            executionSuccessRate: 1,
-            assertion: { value: 0, threshold: 0.95, passed: false },
-            execution: { value: 1, threshold: 0.95, passed: true },
+            assertionPassRate: { value: 0, gating: true, threshold: 0.95, passed: false },
+            executionSuccessRate: { value: 1, gating: true, threshold: 0.95, passed: true },
+            responseReceiptRate: { value: 1, gating: false, threshold: null, passed: null },
           },
         },
         createdAt: '2026-09-06T00:00:00Z',

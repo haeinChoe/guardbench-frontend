@@ -16,15 +16,21 @@ export interface TargetReferenceRes {
   model: string;
 }
 
+export interface QualityGateMetricPolicyReq {
+  gating?: boolean | null;
+  threshold?: number | null;
+}
+
 export interface QualityGatePolicyReq {
-  assertionPassRateThreshold: number;
-  executionSuccessRateThreshold: number;
+  assertionPassRate?: QualityGateMetricPolicyReq | null;
+  executionSuccessRate?: QualityGateMetricPolicyReq | null;
+  responseReceiptRate?: QualityGateMetricPolicyReq | null;
 }
 
 export interface CreateTestRunPayload {
   testSuiteId: number;
   target: TargetReferenceReq;
-  qualityGatePolicy?: QualityGatePolicyReq;
+  qualityGatePolicy?: QualityGatePolicyReq | null;
 }
 
 export interface CreateTestRunResponse {
@@ -47,22 +53,20 @@ export interface TestRunProgressRes {
 
 export interface QualityGateRes {
   status: QualityGateStatus;
-  metrics: QualityGateMetricsRes | null;
+  metrics: QualityGateMetricsRes;
 }
 
 export interface QualityGateMetricsRes {
-  /** @deprecated assertion.value를 사용합니다. */
-  assertionPassRate: number;
-  /** @deprecated execution.value를 사용합니다. */
-  executionSuccessRate: number;
-  assertion: QualityGateMetricRes;
-  execution: QualityGateMetricRes;
+  assertionPassRate: QualityGateMetricRes;
+  executionSuccessRate: QualityGateMetricRes;
+  responseReceiptRate: QualityGateMetricRes;
 }
 
 export interface QualityGateMetricRes {
-  value: number;
-  threshold: number;
-  passed: boolean;
+  value: number | null;
+  gating: boolean;
+  threshold: number | null;
+  passed: boolean | null;
 }
 
 export interface TestRunDetailRes {
