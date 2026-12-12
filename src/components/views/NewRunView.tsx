@@ -236,11 +236,11 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
             <legend className="float-left mb-1 w-full p-0">
               <span className="gb-section-title block">Quality Gate 기준</span>
               <span className="mt-1 block text-[13px] text-sub">
-                판정에 반영할 지표와 최소 기준을 정합니다. 기본 설정(기대 일치율·실행 성공률 95% 반영, 응답 수신률 미반영)을 바꾸지 않으면 서버 기본 정책을 사용합니다.
+                판정에 반영할 지표와 최소 기준을 정합니다. 입력칸을 비워 두면 서버 기본 기준을 사용합니다.
               </span>
             </legend>
             <div className="flex flex-col divide-y divide-line rounded-md border border-line bg-panel">
-              {QUALITY_GATE_POLICY_METRICS.map(({ key, label, field, defaultPlaceholder }) => {
+              {QUALITY_GATE_POLICY_METRICS.map(({ key, label, field, placeholderWhenGating }) => {
                 const metricDraft = policyDraft[key];
                 const gatingId = `run-${key}-gating`;
                 const thresholdId = `run-${key}-threshold`;
@@ -295,7 +295,7 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
                         }}
                         aria-invalid={thresholdInvalid}
                         aria-describedby={thresholdInvalid ? 'quality-gate-policy-help run-validation-summary' : 'quality-gate-policy-help'}
-                        placeholder={metricDraft.gating ? defaultPlaceholder : '판정 미반영'}
+                        placeholder={metricDraft.gating ? placeholderWhenGating : '판정 미반영'}
                         className={`${fieldClass} tabular-nums disabled:cursor-not-allowed disabled:bg-canvas disabled:text-off`}
                       />
                     </div>
@@ -304,7 +304,7 @@ export const NewRunView: React.FC<NewRunViewProps> = ({ onNotify, onRunCreated }
               })}
             </div>
             <p id="quality-gate-policy-help" className="m-0 text-xs text-sub">
-              최소 1개 이상의 지표를 판정에 반영해야 하며, 반영하는 지표는 최소 기준을 입력해야 합니다. 반영하지 않는 지표도 결과 화면에 값이 표시됩니다.
+              최소 1개 이상의 지표를 판정에 반영해야 합니다. 반영하는 지표의 기준을 비워 두면 서버 기본값이 적용되며, 반영하지 않는 지표도 결과 화면에 값이 표시됩니다.
             </p>
           </fieldset>
         </form>

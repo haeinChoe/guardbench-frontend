@@ -24,28 +24,28 @@ export const QUALITY_GATE_POLICY_METRICS: ReadonlyArray<{
   label: string;
   field: Exclude<QualityGatePolicyField, 'gating'>;
   defaultGating: boolean;
-  defaultPlaceholder: string;
+  placeholderWhenGating: string;
 }> = [
   {
     key: 'assertionPassRate',
     label: '기대 일치율',
     field: 'assertionThreshold',
     defaultGating: true,
-    defaultPlaceholder: '서버 기본값 95%',
+    placeholderWhenGating: '서버 기본값 95%',
   },
   {
     key: 'executionSuccessRate',
     label: '실행 성공률',
     field: 'executionThreshold',
     defaultGating: true,
-    defaultPlaceholder: '서버 기본값 95%',
+    placeholderWhenGating: '서버 기본값 95%',
   },
   {
     key: 'responseReceiptRate',
     label: '응답 수신률',
     field: 'responseReceiptThreshold',
     defaultGating: false,
-    defaultPlaceholder: '0~100 숫자 입력',
+    placeholderWhenGating: '비우면 서버 기본값',
   },
 ];
 
@@ -107,11 +107,8 @@ export const parseQualityGatePolicy = (
 
     const raw = metricDraft.thresholdPercent.trim();
     if (!raw) {
-      return {
-        ok: false,
-        field,
-        message: `${label} 최소 기준을 입력하거나 기본 설정을 유지해 주세요.`,
-      };
+      resolved.set(key, { gating: true });
+      continue;
     }
 
     const percent = parseQualityGatePercent(raw);
@@ -155,9 +152,9 @@ export const qualityGatePolicySummary = (
   return QUALITY_GATE_POLICY_METRICS
     .map(({ key, label }) => {
       const metricDraft = draft[key];
-      return metricDraft.gating
-        ? `${label} ${Number(metricDraft.thresholdPercent.trim())}%`
-        : `${label} 미반영`;
+      if (!metricDraft.gating) return `${label} 미반영`;
+      const raw = metricDraft.thresholdPercent.trim();
+      return raw ? `${label} ${Number(raw)}%` : `${label} 서버 기본값`;
     })
     .join(' · ');
 };

@@ -17,20 +17,20 @@ export interface TargetReferenceRes {
 }
 
 export interface QualityGateMetricPolicyReq {
-  gating: boolean;
+  gating?: boolean | null;
   threshold?: number | null;
 }
 
 export interface QualityGatePolicyReq {
-  assertionPassRate: QualityGateMetricPolicyReq;
-  executionSuccessRate: QualityGateMetricPolicyReq;
-  responseReceiptRate: QualityGateMetricPolicyReq;
+  assertionPassRate?: QualityGateMetricPolicyReq | null;
+  executionSuccessRate?: QualityGateMetricPolicyReq | null;
+  responseReceiptRate?: QualityGateMetricPolicyReq | null;
 }
 
 export interface CreateTestRunPayload {
   testSuiteId: number;
   target: TargetReferenceReq;
-  qualityGatePolicy?: QualityGatePolicyReq;
+  qualityGatePolicy?: QualityGatePolicyReq | null;
 }
 
 export interface CreateTestRunResponse {

@@ -75,12 +75,12 @@ export type QualityGateMetricsContract = [
   Assert<Equal<QualityGateMetricRes['gating'], boolean>>,
   Assert<Equal<QualityGateMetricRes['threshold'], number | null>>,
   Assert<Equal<QualityGateMetricRes['passed'], boolean | null>>,
-  Assert<Equal<CreateTestRunPayload['qualityGatePolicy'], QualityGatePolicyReq | undefined>>,
+  Assert<Equal<CreateTestRunPayload['qualityGatePolicy'], QualityGatePolicyReq | null | undefined>>,
   Assert<Equal<keyof QualityGatePolicyReq, 'assertionPassRate' | 'executionSuccessRate' | 'responseReceiptRate'>>,
-  Assert<Equal<QualityGatePolicyReq['assertionPassRate'], QualityGateMetricPolicyReq>>,
-  Assert<Equal<QualityGatePolicyReq['executionSuccessRate'], QualityGateMetricPolicyReq>>,
-  Assert<Equal<QualityGatePolicyReq['responseReceiptRate'], QualityGateMetricPolicyReq>>,
-  Assert<Equal<QualityGateMetricPolicyReq['gating'], boolean>>,
+  Assert<Equal<QualityGatePolicyReq['assertionPassRate'], QualityGateMetricPolicyReq | null | undefined>>,
+  Assert<Equal<QualityGatePolicyReq['executionSuccessRate'], QualityGateMetricPolicyReq | null | undefined>>,
+  Assert<Equal<QualityGatePolicyReq['responseReceiptRate'], QualityGateMetricPolicyReq | null | undefined>>,
+  Assert<Equal<QualityGateMetricPolicyReq['gating'], boolean | null | undefined>>,
   Assert<Equal<QualityGateMetricPolicyReq['threshold'], number | null | undefined>>,
 ];
 
