@@ -41,9 +41,9 @@
 | Application HTTP endpoint | 테스트할 AI Application의 호출 주소 | `target.type`은 MVP에서 `HTTP_ENDPOINT`이고 `identifier`는 `http://` 또는 `https://` URI여야 한다. | “Application URL”처럼 사용자 목적에 맞는 이름을 사용한다. 내부 TargetReference나 provider 용어를 입력 라벨로 강제하지 않는다. |
 | model | OpenAI-compatible Chat Completions request body에 전달할 모델 식별자 | request와 response에서 필수이며 공백이 아닌 문자열이어야 한다. | Application이 인식하는 모델 식별자로 설명한다. Evaluator provider나 Guardrail ID와 혼동하지 않는다. |
 | revision | 사용자가 실행 대상을 구분하기 위한 배포·모델·commit 식별 문자열 | request에서는 선택 사항이다. 전달할 때는 공백이 아닌 문자열이어야 하며, 생략하면 response의 `target.revision`은 `null`이다. | endpoint가 같아도 배포 버전을 구분하고 싶을 때 입력한다. 서버가 검증하거나 해석한 실제 버전이라고 과장하지 않는다. |
-| assertion pass rate (`assertionPassRate`) | 해당 Run의 기대 일치율 반영 여부(`gating`)와 최소 기준(`threshold`) | `qualityGatePolicy`에 포함할 때 `gating: true`이면 0~1 숫자 `threshold`가 필수이며 `gating: false`이면 두지 않는다. | 화면에서는 0~100%로 입력받고 전송 직전에 0~1로 변환한다. 기본값(기대 일치율·실행 성공률 95% 반영, 응답 수신률 미반영)을 바꾸지 않으면 정책을 생략한다. |
-| execution success rate (`executionSuccessRate`) | 해당 Run의 실행 성공률 반영 여부(`gating`)와 최소 기준(`threshold`) | `qualityGatePolicy`에 포함할 때 `gating: true`이면 0~1 숫자 `threshold`가 필수이며 `gating: false`이면 두지 않는다. | 반영하지 않는 지표는 기준 입력을 비활성화하고 요청에 `threshold`를 넣지 않는다. |
-| response receipt rate (`responseReceiptRate`) | 해당 Run의 Application 응답 수신률 반영 여부(`gating`)와 최소 기준(`threshold`) | `qualityGatePolicy`에 포함할 때 `gating: true`이면 0~1 숫자 `threshold`가 필수이며 `gating: false`이면 두지 않는다. | 최소 1개 이상의 지표를 반영해야 하며, 세 지표를 모두 비우거나 기본 설정을 유지하면 `qualityGatePolicy`를 생략해 서버 기본 정책을 사용한다. |
+| assertion pass rate (`assertionPassRate`) | 해당 Run의 기대 일치율 반영 여부(`gating`)와 최소 기준(`threshold`) | `qualityGatePolicy`와 내부 지표, `gating`, `threshold`는 모두 생략할 수 있다. `gating: true`이거나 생략 시 `threshold`를 비우면 서버 기본값을 쓰고, `gating: false`이면 두지 않는다. | 화면에서는 반영 토글을 그대로 `gating`으로 보내고, 기준값은 입력한 경우에만 0~1로 변환해 `threshold`로 보낸다. 비우면 생략한다. |
+| execution success rate (`executionSuccessRate`) | 해당 Run의 실행 성공률 반영 여부(`gating`)와 최소 기준(`threshold`) | `qualityGatePolicy`와 내부 지표, `gating`, `threshold`는 모두 생략할 수 있다. `gating: true`이거나 생략 시 `threshold`를 비우면 서버 기본값을 쓰고, `gating: false`이면 두지 않는다. | 반영하지 않는 지표는 기준 입력을 비활성화하고 요청에 `threshold`를 넣지 않는다. |
+| response receipt rate (`responseReceiptRate`) | 해당 Run의 Application 응답 수신률 반영 여부(`gating`)와 최소 기준(`threshold`) | `qualityGatePolicy`와 내부 지표, `gating`, `threshold`는 모두 생략할 수 있다. 기본값을 채운 결과 최소 1개 이상 반영해야 하며 `gating: false`이면 `threshold`를 두지 않는다. | 기본 설정(기대 일치율·실행 성공률 반영 및 기준값 비움, 응답 수신률 미반영)을 바꾸지 않으면 `qualityGatePolicy`를 생략해 서버 기본 정책을 사용한다. |
 
 생성 요청은 `testSuiteId`, `target`과 선택적인 `qualityGatePolicy`를 포함할 수 있다. 정책을 생략하면 backend 기본값을 사용한다. 상세 응답에서는 판정 시점의 정책을 각 metric의 `gating`과 `threshold`로 보존하므로 프론트가 기본값을 추정하지 않는다. 판정 모델 설정과 내부 분류 값은 프론트 계약에 포함하지 않는다.
 
@@ -218,9 +218,9 @@ timeout, 공통 자동 재시도, 인증·권한 오류 UX, runtime schema valid
   - `model`은 OpenAI-compatible request body에 전달할 필수 non-blank 문자열이다.
   - `revision`은 선택적이며 공백 문자열을 보내지 않는다.
 - 선택적인 `qualityGatePolicy`
-  - `assertionPassRate`, `executionSuccessRate`, `responseReceiptRate` 세 지표를 모두 포함한다.
-  - 각 지표는 `gating: boolean`을 필수로 가지며 `gating: true`일 때만 0~1 `threshold`를 포함한다(화면의 0~100% 입력을 0~1로 변환).
-  - 최소 1개 지표는 `gating: true`여야 하며, 기본 설정(기대 일치율·실행 성공률 반영 및 기준값 비움, 응답 수신률 미반영)을 바꾸지 않으면 `qualityGatePolicy` 자체를 보내지 않는다.
+  - 각 지표(`assertionPassRate`, `executionSuccessRate`, `responseReceiptRate`)와 `gating`, `threshold`는 모두 생략 가능하며, 생략한 값은 서버가 지표별 기본값으로 채운다.
+  - 화면에서는 각 지표의 반영 토글 값을 그대로 `gating`으로 보내고, 기준값 입력칸에 값이 있을 때만 0~100% 입력을 0~1로 변환해 `threshold`로 포함한다. 기준값 입력칸이 비어 있거나 반영하지 않는 지표면 `threshold`를 보내지 않는다.
+  - 최소 1개 지표는 `gating: true`여야 하며, 기본 설정(기대 일치율·실행 성공률 반영 및 기준값 비움, 응답 수신률 미반영)을 바꾸지 않으면 `qualityGatePolicy` 자체를 생략한다.
 
 사용자에게 Evaluator provider/type, Guardrail identifier/version, Snapshot identity를 요구하거나 request에 추가하지 않는다. `additionalProperties: false`이므로 화면 전용 필드를 body에 섞지 않는다.
 

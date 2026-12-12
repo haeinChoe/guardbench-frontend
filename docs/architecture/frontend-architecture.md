@@ -163,7 +163,7 @@ flowchart LR
 ```
 
 - form draft와 server mutation 상태를 분리한다.
-- request DTO는 `testSuiteId`, URL/model/선택 revision을 가진 단일 `target`, 선택적인 `qualityGatePolicy`를 지원한다. 화면은 기대 일치율·실행 성공률·응답 수신률 세 지표마다 반영 여부(`gating`)와 0~100% 기준을 입력받아 0~1로 변환하며, 기본 설정을 유지하고 기준값을 비우면 정책을 생략해 backend 기본값을 사용한다.
+- request DTO는 `testSuiteId`, URL/model/선택 revision을 가진 단일 `target`, 선택적인 `qualityGatePolicy`를 지원한다. 화면은 기대 일치율·실행 성공률·응답 수신률 세 지표마다 반영 여부(`gating`)와 선택적인 0~100% 기준을 입력받아 입력한 값만 0~1로 변환하고 빈 기준값은 생략해 서버 기본값을 사용한다. 기본 설정을 유지하고 기준값을 비우면 정책 자체를 생략한다.
 - 같은 논리적 재전송은 같은 key와 body를 사용하고 다른 body에 key를 재사용하지 않는다.
 - `202`를 실행 완료로 처리하지 않는다.
 - 현재는 response의 Run ID로 Result Detail identity를 이동한다. `apiClient`가 `Location` header를 노출하지 않으므로 header 보존은 남은 계약 격차다.

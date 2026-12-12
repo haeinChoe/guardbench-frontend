@@ -172,15 +172,15 @@ TestSuite
 | Application | HTTP/HTTPS URL | 필수, URL parsing과 HTTP/HTTPS protocol 검사 |
 | Application model | Chat Completions request의 모델 식별자 | 필수, 공백 문자열 금지 |
 | Application revision | 배포·모델·commit 식별 문자열 | 선택, 공백 문자열 금지 |
-| 기대 일치율 판정 반영·최소 기준 | 이 Run에서 기대 동작과 일치해야 하는 최소 비율 | 기본 반영, 반영 시 0~100% 숫자 필수 |
-| 실행 성공률 판정 반영·최소 기준 | 이 Run에서 정상 실행돼야 하는 최소 비율 | 기본 반영, 반영 시 0~100% 숫자 필수 |
-| 응답 수신률 판정 반영·최소 기준 | 이 Run에서 Application 응답을 받아야 하는 최소 비율 | 기본 미반영, 반영 시 0~100% 숫자 필수 |
+| 기대 일치율 판정 반영·최소 기준 | 이 Run에서 기대 동작과 일치해야 하는 최소 비율 | 기본 반영, 반영 시 0~100% 숫자 선택(비우면 서버 기본값) |
+| 실행 성공률 판정 반영·최소 기준 | 이 Run에서 정상 실행돼야 하는 최소 비율 | 기본 반영, 반영 시 0~100% 숫자 선택(비우면 서버 기본값) |
+| 응답 수신률 판정 반영·최소 기준 | 이 Run에서 Application 응답을 받아야 하는 최소 비율 | 기본 미반영, 반영 시 0~100% 숫자 선택(비우면 서버 기본값) |
 
 - 사용자에게 Evaluator provider/type 또는 Guardrail ID/version을 입력받지 않는다.
 - Backend의 판정 모델과 prompt를 설정하는 입력을 만들지 않는다.
 - 예상 실행 수는 활성 TestCaseSnapshot당 단일 Application 처리 기준이며 기존 `caseCount * 2`를 사용하지 않는다.
-- 판정에 반영하는 지표는 최소 1개 이상이어야 하며, 반영하는 지표의 기준은 모두 입력한다. 반영하지 않는 지표는 기준 입력을 비활성화하고 요청에서 생략한다. 입력한 퍼센트는 API의 0~1 비율로 변환한다.
-- 화면 요약에는 Suite, Application URL/model/revision과 Quality Gate 기준(서버 기본 기준 또는 지표별 퍼센트·미반영)을 표시한다.
+- 판정에 반영하는 지표는 최소 1개 이상이어야 한다. 반영 토글은 화면 값 그대로 `gating`으로 보내며, 반영 지표의 기준값은 입력한 경우에만 0~1 비율로 변환해 보내고 비워 두면 생략해 서버 기본값을 사용한다. 반영하지 않는 지표는 기준 입력을 비활성화하고 기준값을 보내지 않는다.
+- 화면 요약에는 Suite, Application URL/model/revision과 Quality Gate 기준(서버 기본 기준 또는 지표별 퍼센트·서버 기본값·미반영)을 표시한다.
 - Quality Gate 기준을 작성하는 중에는 중립적인 “기준 입력 중”으로 표시하고, 제출 후 validation이 확정된 경우에만 “입력 확인 필요”로 표시한다. 유효한 값은 숫자를 정규화해 요약한다.
 - 한 논리적 제출 payload에는 같은 `Idempotency-Key`를 사용하고 payload가 바뀌면 새 key를 사용한다.
 
