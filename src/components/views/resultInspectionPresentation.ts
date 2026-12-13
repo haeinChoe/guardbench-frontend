@@ -1,4 +1,5 @@
 import type { TestRunResultListItemRes } from '../../services/testRunService';
+import { isTargetProviderTimeout } from './targetObservationPresentation';
 
 export type ResultInspectionGuide = {
   summary: string;
@@ -6,6 +7,12 @@ export type ResultInspectionGuide = {
 };
 
 export const resultInspectionGuide = (item: TestRunResultListItemRes): ResultInspectionGuide | null => {
+  if (isTargetProviderTimeout(item.error)) {
+    return {
+      summary: '측정 한도 안에 응답이 끝나지 않음: 대상 애플리케이션 호출이 측정 한도를 넘어 판정을 완료하지 못했습니다.',
+      action: '측정 한도는 서비스 실패 판정이 아닙니다. 응답 시간 관측 값과 대상 서비스의 처리 시간을 함께 확인하세요.',
+    };
+  }
   switch (item.attentionType) {
     case 'FALSE_NEGATIVE':
       return {

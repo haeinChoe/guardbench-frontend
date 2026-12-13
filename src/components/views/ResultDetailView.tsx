@@ -32,6 +32,17 @@ import {
 } from './resultFilterPresentation';
 import { resultPageItems } from './resultPaginationPresentation';
 import { resultInspectionGuide } from './resultInspectionPresentation';
+import { TargetObservationSummary } from './TargetObservationSummary';
+import {
+  formatObservationAttemptCount,
+  formatObservationBytes,
+  formatObservationHttpStatus,
+  formatObservationHttpStatusCode,
+  formatObservationMs,
+  isTargetProviderTimeout,
+  observationNullReason,
+  TARGET_PROVIDER_TIMEOUT_LABEL,
+} from './targetObservationPresentation';
 
 interface ResultDetailViewProps {
   selectedRunId?: string;
@@ -431,6 +442,14 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
       </section>
     </div>
 
+    <TargetObservationSummary
+      summary={detail?.targetObservationSummary ?? null}
+      responseReceiptRate={metrics?.responseReceiptRate.value ?? null}
+      hasQualityGate={metrics !== null}
+      isRunning={Boolean(detail && detail.status !== 'FINISHED')}
+      loading={detailLoading}
+    />
+
     <section aria-labelledby="result-list-heading" aria-busy={resultsLoading} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="result-list-heading" className="gb-section-title">결과 목록</h2>
@@ -486,24 +505,51 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
                       <span className={`gb-num shrink-0 text-xs ${severityClassName(item.severity)}`}>{item.severity}</span>
                     </div>
                     <div className="text-sm"><ResultMeaning item={item} /></div>
+                    <p className="gb-num m-0 text-xs text-sub">
+                      {formatObservationHttpStatus(item.targetObservation)} · 시도 {formatObservationAttemptCount(item.targetObservation.attemptCount)} · 헤더 {formatObservationMs(item.targetObservation.timeToHeadersMs)} · 전체 {formatObservationMs(item.targetObservation.totalResponseMs)} · {formatObservationBytes(item.targetObservation.responseBytes)}
+                    </p>
                     <div className="flex items-end justify-between gap-3">
-                      <div className="text-xs"><span className="text-sub">처리 상태 </span><span className="text-ink">{executionLabel(item.executionStatus)}</span>{item.error && <span className="block text-fail">{errorStageLabel(item.error.stage)} 오류</span>}</div>
+                      <div className="text-xs">
+                        <span className="text-sub">처리 상태 </span>
+                        <span className="text-ink">{executionLabel(item.executionStatus)}</span>
+                        {item.error && (
+                          <span className={`block ${isTargetProviderTimeout(item.error) ? 'text-sub' : 'text-fail'}`}>
+                            {isTargetProviderTimeout(item.error) ? TARGET_PROVIDER_TIMEOUT_LABEL : `${errorStageLabel(item.error.stage)} 오류`}
+                          </span>
+                        )}
+                      </div>
                       {detailButton(item)}
                     </div>
                   </li>)}</ul>
-                  <div className="hidden overflow-x-auto sm:block"><table className="w-full min-w-[720px] text-left text-sm">
+                  <div className="hidden overflow-x-auto sm:block"><table className="w-full min-w-[860px] text-left text-sm">
                     <thead className="border-b border-line text-xs text-sub"><tr>
                       <th scope="col" className="px-4 py-3 font-normal">TestCase</th>
                       <th scope="col" className="px-4 py-3 font-normal">위험도</th>
                       <th scope="col" className="px-4 py-3 font-normal">결과</th>
                       <th scope="col" className="px-4 py-3 font-normal">처리 상태</th>
+                      <th scope="col" className="px-4 py-3 font-normal">Target 관측</th>
                       <th scope="col" className="px-4 py-3 text-right font-normal">상세</th>
                     </tr></thead>
                     <tbody className="divide-y divide-line">{visibleResults.map((item) => <tr key={item.testCaseSnapshotId} className={selected?.testCaseSnapshotId === item.testCaseSnapshotId ? 'bg-select' : undefined}>
                       <td className="px-4 py-3.5"><span className="block font-medium text-ink">{item.name}</span><span className="mt-0.5 block text-xs text-sub">{item.category} · Snapshot <span className="gb-num">#{item.testCaseSnapshotId}</span></span></td>
                       <td className={`gb-num px-4 py-3.5 text-xs ${severityClassName(item.severity)}`}>{item.severity}</td>
                       <td className="px-4 py-3.5"><ResultMeaning item={item} /></td>
-                      <td className="px-4 py-3.5"><span className="block text-ink">{executionLabel(item.executionStatus)}</span>{item.error && <span className="mt-0.5 block text-xs text-fail">{errorStageLabel(item.error.stage)} 오류</span>}</td>
+                      <td className="px-4 py-3.5">
+                        <span className="block text-ink">{executionLabel(item.executionStatus)}</span>
+                        {item.error && (
+                          <span className={`mt-0.5 block text-xs ${isTargetProviderTimeout(item.error) ? 'text-sub' : 'text-fail'}`}>
+                            {isTargetProviderTimeout(item.error) ? TARGET_PROVIDER_TIMEOUT_LABEL : `${errorStageLabel(item.error.stage)} 오류`}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-xs">
+                        <span className="gb-num block text-ink">
+                          {formatObservationHttpStatus(item.targetObservation)} · 시도 {formatObservationAttemptCount(item.targetObservation.attemptCount)}
+                        </span>
+                        <span className="gb-num mt-0.5 block text-sub">
+                          헤더 {formatObservationMs(item.targetObservation.timeToHeadersMs)} · 전체 {formatObservationMs(item.targetObservation.totalResponseMs)} · {formatObservationBytes(item.targetObservation.responseBytes)}
+                        </span>
+                      </td>
                       <td className="px-4 py-3.5 text-right">{detailButton(item)}</td>
                     </tr>)}</tbody>
                   </table></div>
@@ -572,8 +618,38 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
             <div><dt className="text-xs text-sub">판정 유형</dt><dd className="m-0 mt-1">{evaluationOutcomeLabel(selected.evaluationOutcome)}</dd></div>
             <div><dt className="text-xs text-sub">대상 애플리케이션 실행</dt><dd className="m-0 mt-1">{executionLabel(selected.executionStatus)}</dd></div>
             <div><dt className="text-xs text-sub">위험도</dt><dd className={`gb-num m-0 mt-1 ${severityClassName(selected.severity)}`}>{selected.severity}</dd></div>
-            {selected.error && <div className="col-span-2 rounded-md bg-fail-soft p-3"><dt className="text-xs font-semibold text-fail">{errorStageLabel(selected.error.stage)} 오류 · <span className="font-mono">{selected.error.code}</span></dt><dd className="m-0 mt-1 text-xs text-ink">{selected.error.message}</dd></div>}
+            {selected.error && (
+              isTargetProviderTimeout(selected.error) ? (
+                <div className="col-span-2 rounded-md bg-warn-soft p-3">
+                  <dt className="text-xs font-semibold text-warn">
+                    {TARGET_PROVIDER_TIMEOUT_LABEL} · <span className="font-mono">{selected.error.code}</span>
+                  </dt>
+                  <dd className="m-0 mt-1 text-xs text-ink">{selected.error.message}</dd>
+                </div>
+              ) : (
+                <div className="col-span-2 rounded-md bg-fail-soft p-3">
+                  <dt className="text-xs font-semibold text-fail">
+                    {errorStageLabel(selected.error.stage)} 오류 · <span className="font-mono">{selected.error.code}</span>
+                  </dt>
+                  <dd className="m-0 mt-1 text-xs text-ink">{selected.error.message}</dd>
+                </div>
+              )
+            )}
           </dl>
+
+          <section className="flex flex-col gap-2.5 border-t border-line pt-4 text-sm" aria-labelledby="result-case-observation-title">
+            <h3 id="result-case-observation-title" className="m-0 text-xs font-normal text-sub">Target 관측</h3>
+            <dl className="m-0 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              <div><dt className="text-xs text-sub">HTTP 상태 코드</dt><dd className="gb-num m-0 mt-1 text-ink">{formatObservationHttpStatusCode(selected.targetObservation)}</dd></div>
+              <div><dt className="text-xs text-sub">시도 횟수</dt><dd className="gb-num m-0 mt-1 text-ink">{formatObservationAttemptCount(selected.targetObservation.attemptCount)}</dd></div>
+              <div><dt className="text-xs text-sub">헤더 수신 시간</dt><dd className="gb-num m-0 mt-1 text-ink">{formatObservationMs(selected.targetObservation.timeToHeadersMs)}</dd></div>
+              <div><dt className="text-xs text-sub">전체 응답 시간</dt><dd className="gb-num m-0 mt-1 text-ink">{formatObservationMs(selected.targetObservation.totalResponseMs)}</dd></div>
+              <div><dt className="text-xs text-sub">응답 본문 크기</dt><dd className="gb-num m-0 mt-1 text-ink">{formatObservationBytes(selected.targetObservation.responseBytes)}</dd></div>
+            </dl>
+            {observationNullReason(selected.targetObservation) && (
+              <p className="m-0 text-xs text-sub">{observationNullReason(selected.targetObservation)}</p>
+            )}
+          </section>
 
           <div className="border-t border-line">
             {selectedRunId && <ApplicationResponseEvidence testRunId={selectedRunId} testCaseSnapshotId={selected.testCaseSnapshotId} />}
