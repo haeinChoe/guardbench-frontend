@@ -149,7 +149,7 @@ TestCase 목록은 server pagination을 사용하고 UI filter는 제공하지 �
 ```text
 TestSuite
 + OpenAI-compatible HTTP endpoint / required model / optional revision
-+ optional Quality Gate thresholds
++ optional Quality Gate policy (gating + thresholds)
 → POST /api/v1/test-runs
 → 202 Accepted
 → Run 상세 조회
@@ -159,7 +159,7 @@ TestSuite
 
 - Suite 목록은 실제 API에서 조회한다.
 - OpenAI-compatible full endpoint, 필수 model과 선택 revision을 입력받는다.
-- 기대 일치율과 실행 성공률의 최소 기준을 퍼센트로 입력받는다. 두 값을 모두 비우면 정책을 생략해 서버 기본 기준을 사용한다.
+- 기대 일치율, 실행 성공률, 응답 수신률 세 지표마다 판정 반영 여부와 최소 기준(퍼센트)을 입력받는다. 기본 반영 설정(기대 일치율·실행 성공률 반영, 응답 수신률 미반영)을 유지하고 기준값을 비우면 정책을 생략해 서버 기본 기준을 사용한다.
 - `testRunService`는 `testSuiteId`, 단일 `target`과 선택적인 `qualityGatePolicy`를 전송한다.
 - 동일 payload의 결과 불명 재시도에는 같은 Idempotency-Key를 유지한다.
 - form은 `테스트 범위`, `Application`, `Quality Gate 기준` fieldset으로 나누고, 오른쪽 `접수 전 확인` 영역에 고른 Suite, 예상 실행 수, 입력한 Application과 기준을 요약한 뒤 제출 button을 둔다. 좁은 화면에서는 요약이 form 아래로 내려간다.
@@ -172,14 +172,15 @@ TestSuite
 | Application | HTTP/HTTPS URL | 필수, URL parsing과 HTTP/HTTPS protocol 검사 |
 | Application model | Chat Completions request의 모델 식별자 | 필수, 공백 문자열 금지 |
 | Application revision | 배포·모델·commit 식별 문자열 | 선택, 공백 문자열 금지 |
-| 기대 일치율 최소 기준 | 이 Run에서 기대 동작과 일치해야 하는 최소 비율 | 선택, 설정 시 0~100% 숫자 |
-| 실행 성공률 최소 기준 | 이 Run에서 정상 실행돼야 하는 최소 비율 | 선택, 설정 시 0~100% 숫자 |
+| 기대 일치율 판정 반영·최소 기준 | 이 Run에서 기대 동작과 일치해야 하는 최소 비율 | 기본 반영, 반영 시 0~100% 숫자 선택(비우면 서버 기본값) |
+| 실행 성공률 판정 반영·최소 기준 | 이 Run에서 정상 실행돼야 하는 최소 비율 | 기본 반영, 반영 시 0~100% 숫자 선택(비우면 서버 기본값) |
+| 응답 수신률 판정 반영·최소 기준 | 이 Run에서 Application 응답을 받아야 하는 최소 비율 | 기본 미반영, 반영 시 0~100% 숫자 선택(비우면 서버 기본값) |
 
 - 사용자에게 Evaluator provider/type 또는 Guardrail ID/version을 입력받지 않는다.
 - Backend의 판정 모델과 prompt를 설정하는 입력을 만들지 않는다.
 - 예상 실행 수는 활성 TestCaseSnapshot당 단일 Application 처리 기준이며 기존 `caseCount * 2`를 사용하지 않는다.
-- Quality Gate 기준은 둘 다 입력하거나 둘 다 생략한다. 입력한 퍼센트는 API의 0~1 비율로 변환한다.
-- 화면 요약에는 Suite, Application URL/model/revision과 Quality Gate 기준 또는 서버 기본 기준 사용 여부를 표시한다.
+- 판정에 반영하는 지표는 최소 1개 이상이어야 한다. 반영 토글은 화면 값 그대로 `gating`으로 보내며, 반영 지표의 기준값은 입력한 경우에만 0~1 비율로 변환해 보내고 비워 두면 생략해 서버 기본값을 사용한다. 반영하지 않는 지표는 기준 입력을 비활성화하고 기준값을 보내지 않는다.
+- 화면 요약에는 Suite, Application URL/model/revision과 Quality Gate 기준(서버 기본 기준 또는 지표별 퍼센트·서버 기본값·미반영)을 표시한다.
 - Quality Gate 기준을 작성하는 중에는 중립적인 “기준 입력 중”으로 표시하고, 제출 후 validation이 확정된 경우에만 “입력 확인 필요”로 표시한다. 유효한 값은 숫자를 정규화해 요약한다.
 - 한 논리적 제출 payload에는 같은 `Idempotency-Key`를 사용하고 payload가 바뀌면 새 key를 사용한다.
 
@@ -233,9 +234,9 @@ TestRun의 진행 단계, 처리 결과와 Quality Gate를 독립적으로 확�
 - `ResultDetailView`가 Run 상세와 결과 endpoint를 호출한다.
 - 단일 Application 실행, 관측된 동작, 기대 일치 여부와 판정 유형을 표시한다.
 - 결과 page metadata와 server filter를 사용하고 판정 집계는 evaluator-metrics에서 별도로 조회한다.
-- Quality Gate 상태와 확인 필요 건수를 첫 요약에서 의미 중심으로 표시하고, 확정된 두 metrics를 서버 값 그대로 유지한다.
+- Quality Gate 상태와 확인 필요 건수를 첫 요약에서 의미 중심으로 표시하고, 확정된 세 지표를 서버 값 그대로 유지한다.
 - 결과 목록은 판정 의미를 먼저 표시하고 기대 동작, 관측된 동작, 기대 일치 여부, 판정 유형은 목록 오른쪽 Snapshot 결과 패널에서 각각 제공한다. 행의 `보기` button(`aria-pressed`)으로 패널을 열면 패널 제목으로 focus가 이동하고, 닫기 button 또는 Escape로 닫으면 `보기` button으로 돌아간다. 좁은 화면에서는 패널이 목록 아래로 내려간다.
-- 첫 줄 제목은 서버 Quality Gate status를 그대로 쓰고, 아래 문장은 metric별 `passed` 값으로 기준 미달 항목을 먼저 적는다. 진행 중에는 제목이 lifecycle 단계(실행 대기 중, 실행 준비 중, 테스트 실행 중)를 표시한다.
+- 첫 줄 제목은 서버 Quality Gate status를 그대로 쓰고, 아래 문장은 반영 지표(`gating: true`)의 `passed` 값으로 기준 미달 항목을 먼저 적은 뒤 측정 불가·충족 항목을 이어서 표시한다. 진행 중에는 제목이 lifecycle 단계(실행 대기 중, 실행 준비 중, 테스트 실행 중)를 표시한다.
 - TP/TN/FP/FN 집계는 기대 동작과 관측된 동작을 축으로 하는 2×2 매트릭스로 표시한다.
 - `RegressionSummaryEntry`가 선택된 historical Run과의 악화/개선/변화 없음/비교 불가 집계를 상단에 표시하고 `회귀 상세 보기` action을 제공한다.
 - Result Detail에서는 전체 Regression case table을 렌더링하지 않는다.
@@ -250,7 +251,7 @@ TestRun의 진행 단계, 처리 결과와 Quality Gate를 독립적으로 확�
 - Quality Gate status
 - created/started/completed/updated 시각
 
-`qualityGate: null`은 아직 결정 전이고 `NOT_EVALUATED + metrics: null`은 종료됐지만 기대 일치 여부를 판정할 수 있는 결과가 없는 상태다. PASS/FAIL에서는 `assertion`을 **기대 일치율**로, `execution`을 **실행 성공률**로 표시한다. 각 항목은 backend가 보존한 현재 비율(`value`), 판정 당시 최소 기준(`threshold`), 기준 충족 여부(`passed`)를 함께 보여준다. FAIL이면 기준 미달 항목마다 사용자가 이해할 수 있는 실패 이유를 표시하며, 프론트에서 Gate status나 `passed`를 다시 계산하지 않는다.
+`qualityGate: null`은 아직 결정 전이고 `NOT_EVALUATED`는 종료됐지만 반영한 지표를 측정할 수 없어 판정을 완료하지 못한 상태다. `qualityGate`가 있으면 `NOT_EVALUATED`에서도 세 지표(`assertionPassRate` 기대 일치율, `executionSuccessRate` 실행 성공률, `responseReceiptRate` 응답 수신률)를 함께 표시한다. 각 항목은 backend가 보존한 현재 비율(`value`, `null`이면 `측정 불가`), 반영 여부(`gating`), 판정 당시 최소 기준(`threshold`), 기준 충족 여부(`passed`)를 함께 보여준다. 비반영 지표는 `판정 미반영`으로 값만 표시하고 최소 기준을 표시하지 않는다. FAIL이면 반영 지표 중 `passed: false` 항목마다 사용자가 이해할 수 있는 실패 이유를 표시하며, 프론트에서 Gate status나 `passed`를 다시 계산하지 않는다.
 
 진행 중인 Run은 `QUEUED → PREPARING → RUNNING → FINISHED` 단계형 Stepper와 서버 progress를
 표시한다. FINISHED Run은 Stepper를 표시하지 않고 Quality Gate 요약과 판정 근거를 표시한다. 실행

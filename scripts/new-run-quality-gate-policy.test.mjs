@@ -9,26 +9,82 @@ const { outputText } = ts.transpileModule(readFileSync(sourceUrl, 'utf8'), {
 });
 const form = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
-const parse = (assertionThresholdPercent, executionThresholdPercent) => form.parseQualityGatePolicy({
-  assertionThresholdPercent,
-  executionThresholdPercent,
+const draft = (overrides = {}) => ({
+  assertionPassRate: { gating: true, thresholdPercent: '', ...overrides.assertionPassRate },
+  executionSuccessRate: { gating: true, thresholdPercent: '', ...overrides.executionSuccessRate },
+  responseReceiptRate: { gating: false, thresholdPercent: '', ...overrides.responseReceiptRate },
 });
 
-test('두 기준을 모두 비우면 backend 기본 정책을 사용한다', () => {
-  assert.deepEqual(parse('', ''), { ok: true, policy: null });
-  assert.deepEqual(parse('  ', '  '), { ok: true, policy: null });
+const parse = (overrides = {}) => form.parseQualityGatePolicy(draft(overrides));
+
+test('기본 반영 설정을 유지하고 기준값을 비우면 backend 기본 정책을 사용한다', () => {
+  assert.deepEqual(parse(), { ok: true, policy: null });
+  assert.deepEqual(parse({
+    assertionPassRate: { thresholdPercent: '  ' },
+    executionSuccessRate: { thresholdPercent: '  ' },
+    responseReceiptRate: { gating: false, thresholdPercent: '90' },
+  }), { ok: true, policy: null });
 });
 
-test('한 기준만 입력하면 나머지 기준 입력을 요청한다', () => {
-  assert.deepEqual(parse('', '98'), {
+test('모든 지표의 판정 반영을 해제하면 최소 1개 반영 오류를 반환한다', () => {
+  assert.deepEqual(parse({
+    assertionPassRate: { gating: false },
+    executionSuccessRate: { gating: false },
+    responseReceiptRate: { gating: false },
+  }), {
     ok: false,
-    field: 'assertionThreshold',
-    message: '기대 일치율 기준을 입력하거나 두 기준을 모두 비워 주세요.',
+    field: 'gating',
+    message: '최소 1개 이상의 지표를 판정에 반영해야 합니다.',
   });
-  assert.deepEqual(parse('90', ''), {
-    ok: false,
-    field: 'executionThreshold',
-    message: '실행 성공률 기준을 입력하거나 두 기준을 모두 비워 주세요.',
+});
+
+test('일부 지표만 수정하거나 토글만 바꿔도 입력한 값만 보내고 빈 기준값은 생략한다', () => {
+  // 지표 하나의 기준값만 입력하고 나머지는 기본 상태를 유지한 경우
+  assert.deepEqual(parse({
+    assertionPassRate: { thresholdPercent: '90' },
+  }), {
+    ok: true,
+    policy: {
+      assertionPassRate: { gating: true, threshold: 0.9 },
+      executionSuccessRate: { gating: true },
+      responseReceiptRate: { gating: false },
+    },
+  });
+
+  // 실행 성공률 기준값만 입력한 경우
+  assert.deepEqual(parse({
+    executionSuccessRate: { thresholdPercent: '98' },
+  }), {
+    ok: true,
+    policy: {
+      assertionPassRate: { gating: true },
+      executionSuccessRate: { gating: true, threshold: 0.98 },
+      responseReceiptRate: { gating: false },
+    },
+  });
+
+  // 반영 토글만 바꾸고 기준값을 모두 비운 경우
+  assert.deepEqual(parse({
+    responseReceiptRate: { gating: true, thresholdPercent: '' },
+  }), {
+    ok: true,
+    policy: {
+      assertionPassRate: { gating: true },
+      executionSuccessRate: { gating: true },
+      responseReceiptRate: { gating: true },
+    },
+  });
+
+  // 기대 일치율만 끈 경우
+  assert.deepEqual(parse({
+    assertionPassRate: { gating: false },
+  }), {
+    ok: true,
+    policy: {
+      assertionPassRate: { gating: false },
+      executionSuccessRate: { gating: true },
+      responseReceiptRate: { gating: false },
+    },
   });
 });
 
@@ -37,29 +93,85 @@ test('0~100% 범위와 유한한 숫자만 허용한다', () => {
   assert.equal(form.QUALITY_GATE_PERCENT_MAX, 100);
   assert.equal(form.parseQualityGatePercent(''), null);
   assert.equal(form.parseQualityGatePercent('  '), null);
-  assert.equal(parse('-0.01', '95').field, 'assertionThreshold');
-  assert.equal(parse('95', '100.01').field, 'executionThreshold');
-  assert.equal(parse('not-a-number', '95').field, 'assertionThreshold');
-  assert.deepEqual(parse('0', '100'), {
+  assert.equal(parse({
+    assertionPassRate: { thresholdPercent: '-0.01' },
+  }).field, 'assertionThreshold');
+  assert.equal(parse({
+    executionSuccessRate: { thresholdPercent: '100.01' },
+  }).field, 'executionThreshold');
+  assert.equal(parse({
+    responseReceiptRate: { gating: true, thresholdPercent: 'not-a-number' },
+  }).field, 'responseReceiptThreshold');
+  assert.deepEqual(parse({
+    assertionPassRate: { gating: true, thresholdPercent: '0' },
+    executionSuccessRate: { gating: true, thresholdPercent: '100' },
+    responseReceiptRate: { gating: true, thresholdPercent: '85.5' },
+  }), {
     ok: true,
-    policy: { assertionPassRateThreshold: 0, executionSuccessRateThreshold: 1 },
+    policy: {
+      assertionPassRate: { gating: true, threshold: 0 },
+      executionSuccessRate: { gating: true, threshold: 1 },
+      responseReceiptRate: { gating: true, threshold: 0.855 },
+    },
   });
 });
 
-test('요약은 입력 중과 제출 후 오류를 구분하고 유효한 숫자를 정규화한다', () => {
-  const summary = (assertionThresholdPercent, executionThresholdPercent, showValidationError = false) => (
-    form.qualityGatePolicySummary({ assertionThresholdPercent, executionThresholdPercent }, showValidationError)
+test('비반영 지표는 threshold를 포함하지 않고 1개만 반영해도 유효한 정책을 만든다', () => {
+  assert.deepEqual(parse({
+    assertionPassRate: { gating: false, thresholdPercent: '90' },
+    executionSuccessRate: { gating: false },
+    responseReceiptRate: { gating: true, thresholdPercent: '95' },
+  }), {
+    ok: true,
+    policy: {
+      assertionPassRate: { gating: false },
+      executionSuccessRate: { gating: false },
+      responseReceiptRate: { gating: true, threshold: 0.95 },
+    },
+  });
+});
+
+test('요약은 입력 중과 제출 후 오류를 구분하고 반영·비반영·서버 기본값을 표시한다', () => {
+  const summary = (overrides = {}, showValidationError = false) => (
+    form.qualityGatePolicySummary(draft(overrides), showValidationError)
   );
-  assert.equal(summary('', ''), '서버 기본 기준');
-  assert.equal(summary('9', ''), '기준 입력 중');
-  assert.equal(summary('9', '', true), '입력 확인 필요');
-  assert.equal(summary('101', '95'), '기준 입력 중');
-  assert.equal(summary('101', '95', true), '입력 확인 필요');
-  assert.equal(summary('090', '9.50'), '기대 일치율 90% · 실행 성공률 9.5%');
+  assert.equal(summary(), '서버 기본 기준');
+  assert.equal(summary({ assertionPassRate: { thresholdPercent: '101' } }), '기준 입력 중');
+  assert.equal(summary({ assertionPassRate: { thresholdPercent: '101' } }, true), '입력 확인 필요');
+  assert.equal(summary({
+    assertionPassRate: { gating: false },
+    executionSuccessRate: { gating: false },
+    responseReceiptRate: { gating: false },
+  }, true), '입력 확인 필요');
+  assert.equal(
+    summary({
+      assertionPassRate: { thresholdPercent: '090' },
+      executionSuccessRate: { thresholdPercent: '' },
+    }),
+    '기대 일치율 90% · 실행 성공률 서버 기본값 · 응답 수신률 미반영',
+  );
+  assert.equal(
+    summary({
+      responseReceiptRate: { gating: true, thresholdPercent: '' },
+    }),
+    '기대 일치율 서버 기본값 · 실행 성공률 서버 기본값 · 응답 수신률 서버 기본값',
+  );
+  assert.equal(
+    summary({
+      assertionPassRate: { gating: false },
+      executionSuccessRate: { gating: false },
+      responseReceiptRate: { gating: true, thresholdPercent: '95' },
+    }),
+    '기대 일치율 미반영 · 실행 성공률 미반영 · 응답 수신률 95%',
+  );
 });
 
 test('퍼센트를 API의 0~1 비율로 변환해 payload에 포함한다', () => {
-  const parsed = parse('90', '98');
+  const parsed = parse({
+    assertionPassRate: { gating: true, thresholdPercent: '90' },
+    executionSuccessRate: { gating: true, thresholdPercent: '' },
+    responseReceiptRate: { gating: false },
+  });
   assert.equal(parsed.ok, true);
   const payload = form.buildCreateTestRunPayload({
     testSuiteId: 7,
@@ -77,8 +189,9 @@ test('퍼센트를 API의 0~1 비율로 변환해 payload에 포함한다', () =
       model: 'app-model',
     },
     qualityGatePolicy: {
-      assertionPassRateThreshold: 0.9,
-      executionSuccessRateThreshold: 0.98,
+      assertionPassRate: { gating: true, threshold: 0.9 },
+      executionSuccessRate: { gating: true },
+      responseReceiptRate: { gating: false },
     },
   });
 });
@@ -96,14 +209,31 @@ test('정책을 생략한 payload에는 qualityGatePolicy를 만들지 않는다
 });
 
 test('동일 정책은 같은 fingerprint를 유지하고 정책이 바뀌면 fingerprint도 바뀐다', () => {
-  const build = (assertionPassRateThreshold) => form.buildCreateTestRunPayload({
+  const build = (qualityGatePolicy) => form.buildCreateTestRunPayload({
     testSuiteId: 7,
     endpoint: 'https://application.test/v1/chat/completions',
     model: 'app-model',
     revision: '',
-    qualityGatePolicy: { assertionPassRateThreshold, executionSuccessRateThreshold: 0.98 },
+    qualityGatePolicy,
   });
-  const first = form.createTestRunPayloadFingerprint(build(0.9));
-  assert.equal(form.createTestRunPayloadFingerprint(build(0.9)), first);
-  assert.notEqual(form.createTestRunPayloadFingerprint(build(0.91)), first);
+  const first = form.createTestRunPayloadFingerprint(build({
+    assertionPassRate: { gating: true, threshold: 0.9 },
+    executionSuccessRate: { gating: true },
+    responseReceiptRate: { gating: false },
+  }));
+  assert.equal(form.createTestRunPayloadFingerprint(build({
+    assertionPassRate: { gating: true, threshold: 0.9 },
+    executionSuccessRate: { gating: true },
+    responseReceiptRate: { gating: false },
+  })), first);
+  assert.notEqual(form.createTestRunPayloadFingerprint(build({
+    assertionPassRate: { gating: true, threshold: 0.91 },
+    executionSuccessRate: { gating: true },
+    responseReceiptRate: { gating: false },
+  })), first);
+  assert.notEqual(form.createTestRunPayloadFingerprint(build({
+    assertionPassRate: { gating: false },
+    executionSuccessRate: { gating: true },
+    responseReceiptRate: { gating: true },
+  })), first);
 });

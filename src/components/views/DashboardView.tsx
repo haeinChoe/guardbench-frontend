@@ -6,9 +6,9 @@ import { RequestErrorBanner } from '../common/RequestErrorBanner';
 import { formatShortDateTime } from '../common/dateTime';
 import { progressStatusLabel } from '../common/statusLabels';
 import {
-  QUALITY_GATE_METRIC_PRESENTATION,
-  qualityGatePercentageLabels,
+  failedQualityGateEntries,
   qualityGatePresentation,
+  unmeasurableGatingMetricLabels,
 } from './qualityGatePresentation';
 import { getTestSuites } from '../../services/testSuiteService';
 import { listTestRuns, type TestRunListItemRes } from '../../services/testRunService';
@@ -21,17 +21,17 @@ interface DashboardViewProps {
 
 const RECENT_PAGE_SIZE = 100;
 
-/** 확인이 필요한 Run의 이유. 서버가 준 passed=false 지표만 이유로 쓴다. */
+/** 확인이 필요한 Run의 이유. 서버가 준 passed=false 반영 지표만 이유로 쓴다. */
 const attentionReason = (run: TestRunListItemRes) => {
   if (run.qualityGateStatus === 'FAIL' && run.qualityGateMetrics) {
-    const metrics = run.qualityGateMetrics;
-    const failed = (Object.keys(QUALITY_GATE_METRIC_PRESENTATION) as Array<keyof typeof QUALITY_GATE_METRIC_PRESENTATION>)
-      .filter((key) => !metrics[key].passed)
-      .map((key) => {
-        const { valueLabel, thresholdLabel } = qualityGatePercentageLabels(metrics[key].value, metrics[key].threshold);
-        return `${QUALITY_GATE_METRIC_PRESENTATION[key].label} ${valueLabel}, 최소 기준 ${thresholdLabel}`;
-      });
+    const failed = failedQualityGateEntries(run.qualityGateMetrics).map(
+      ({ label, valueLabel, thresholdLabel }) => `${label} ${valueLabel}, 최소 기준 ${thresholdLabel ?? '—'}`,
+    );
     if (failed.length > 0) return failed.join(' · ');
+  }
+  if (run.qualityGateStatus === 'NOT_EVALUATED' && run.qualityGateMetrics) {
+    const unmeasurable = unmeasurableGatingMetricLabels(run.qualityGateMetrics);
+    if (unmeasurable.length > 0) return `${unmeasurable.join(', ')} 측정 불가`;
   }
   return qualityGatePresentation(run.qualityGateStatus).missingMetricsDescription;
 };

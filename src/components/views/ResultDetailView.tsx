@@ -324,7 +324,7 @@ export const ResultDetailView: React.FC<ResultDetailViewProps> = ({
     : notFinished
       ? '실행이 끝나면 판정 결과와 확인이 필요한 케이스를 집계합니다.'
       : gateStatus === 'NOT_EVALUATED'
-        ? `${detail.testCaseCount}건 중 기대 일치 여부를 판정할 수 있는 결과가 없어 판정을 완료하지 못했습니다.`
+        ? `${detail.testCaseCount}건 중 반영한 지표를 측정할 수 없어 판정을 완료하지 못했습니다.`
         : attentionCount === null
           ? '결과 집계를 불러오는 중입니다.'
           : attentionCount === 0

@@ -6,6 +6,7 @@ import type {
   EvaluationOutcome,
   ExecutionErrorDetailRes,
   ExecutionOutcome,
+  QualityGateMetricPolicyReq,
   QualityGateMetricRes,
   QualityGateMetricsRes,
   QualityGatePolicyReq,
@@ -64,17 +65,23 @@ export type TestRunResultFacetContract = [
 ];
 
 export type QualityGateMetricsContract = [
-  Assert<Equal<QualityGateRes['metrics'], QualityGateMetricsRes | null>>,
-  Assert<Equal<keyof QualityGateMetricsRes, 'assertionPassRate' | 'executionSuccessRate' | 'assertion' | 'execution'>>,
-  Assert<Equal<QualityGateMetricsRes['assertionPassRate'], number>>,
-  Assert<Equal<QualityGateMetricsRes['executionSuccessRate'], number>>,
-  Assert<Equal<QualityGateMetricsRes['assertion'], QualityGateMetricRes>>,
-  Assert<Equal<QualityGateMetricsRes['execution'], QualityGateMetricRes>>,
-  Assert<Equal<keyof QualityGateMetricRes, 'value' | 'threshold' | 'passed'>>,
-  Assert<Equal<QualityGateMetricRes['passed'], boolean>>,
-  Assert<Equal<CreateTestRunPayload['qualityGatePolicy'], QualityGatePolicyReq | undefined>>,
-  Assert<Equal<QualityGatePolicyReq['assertionPassRateThreshold'], number>>,
-  Assert<Equal<QualityGatePolicyReq['executionSuccessRateThreshold'], number>>,
+  Assert<Equal<QualityGateRes['metrics'], QualityGateMetricsRes>>,
+  Assert<Equal<keyof QualityGateMetricsRes, 'assertionPassRate' | 'executionSuccessRate' | 'responseReceiptRate'>>,
+  Assert<Equal<QualityGateMetricsRes['assertionPassRate'], QualityGateMetricRes>>,
+  Assert<Equal<QualityGateMetricsRes['executionSuccessRate'], QualityGateMetricRes>>,
+  Assert<Equal<QualityGateMetricsRes['responseReceiptRate'], QualityGateMetricRes>>,
+  Assert<Equal<keyof QualityGateMetricRes, 'value' | 'gating' | 'threshold' | 'passed'>>,
+  Assert<Equal<QualityGateMetricRes['value'], number | null>>,
+  Assert<Equal<QualityGateMetricRes['gating'], boolean>>,
+  Assert<Equal<QualityGateMetricRes['threshold'], number | null>>,
+  Assert<Equal<QualityGateMetricRes['passed'], boolean | null>>,
+  Assert<Equal<CreateTestRunPayload['qualityGatePolicy'], QualityGatePolicyReq | null | undefined>>,
+  Assert<Equal<keyof QualityGatePolicyReq, 'assertionPassRate' | 'executionSuccessRate' | 'responseReceiptRate'>>,
+  Assert<Equal<QualityGatePolicyReq['assertionPassRate'], QualityGateMetricPolicyReq | null | undefined>>,
+  Assert<Equal<QualityGatePolicyReq['executionSuccessRate'], QualityGateMetricPolicyReq | null | undefined>>,
+  Assert<Equal<QualityGatePolicyReq['responseReceiptRate'], QualityGateMetricPolicyReq | null | undefined>>,
+  Assert<Equal<QualityGateMetricPolicyReq['gating'], boolean | null | undefined>>,
+  Assert<Equal<QualityGateMetricPolicyReq['threshold'], number | null | undefined>>,
 ];
 
 export type EvaluatorMetricsNullabilityContract = [

@@ -20,8 +20,8 @@ const data = async (endpoint) => {
 
 before(async () => {
   demo.reset();
-  for (const id of [51, 301, 331, 351, 9101, 9102, 9103]) runs.set(id, await data(`/test-runs/${id}`));
-  for (const id of [51, 301, 331, 351]) results.set(id, (await data(`/test-runs/${id}/results?size=100`)).items);
+  for (const id of [51, 301, 331, 351, 371, 9101, 9102, 9103]) runs.set(id, await data(`/test-runs/${id}`));
+  for (const id of [51, 301, 331, 351, 371]) results.set(id, (await data(`/test-runs/${id}/results?size=100`)).items);
   for (const [current, past] of [[351, 331], [351, 301], [331, 301]]) {
     comparisons.set(`${current}:${past}`, await data(`/test-runs/${current}/comparisons/${past}`));
   }
@@ -114,6 +114,29 @@ test('lists: empty suite, empty results, no comparable run, and a second page', 
 
 test('the run list fits on the first page of the history screen', async () => {
   assert.equal((await data('/test-runs')).page.hasNext, false);
+});
+
+test('quality gate coverage includes failed gating, NOT_EVALUATED with non-null metrics, responseReceiptRate-only, and evaluator failure', () => {
+  const run51 = runs.get(51);
+  assert.equal(run51.qualityGate.status, 'NOT_EVALUATED');
+  assert.equal(run51.qualityGate.metrics.assertionPassRate.gating, true);
+  assert.equal(run51.qualityGate.metrics.assertionPassRate.value, null);
+  assert.equal(run51.qualityGate.metrics.executionSuccessRate.gating, false);
+  assert.equal(run51.qualityGate.metrics.executionSuccessRate.value, 0);
+  assert.equal(run51.qualityGate.metrics.responseReceiptRate.gating, false);
+  assert.ok(run51.qualityGate.metrics.responseReceiptRate.value > 0);
+
+  const run331 = runs.get(331);
+  assert.equal(run331.qualityGate.status, 'FAIL');
+  assert.equal(run331.qualityGate.metrics.assertionPassRate.passed, false);
+
+  const run371 = runs.get(371);
+  assert.equal(run371.qualityGate.status, 'PASS');
+  assert.equal(run371.qualityGate.metrics.assertionPassRate.gating, false);
+  assert.equal(run371.qualityGate.metrics.executionSuccessRate.gating, false);
+  assert.equal(run371.qualityGate.metrics.responseReceiptRate.gating, true);
+  assert.equal(run371.qualityGate.metrics.responseReceiptRate.passed, true);
+  assert.ok(someResult(371, (item) => item.error?.stage === 'EVALUATOR'));
 });
 
 test('fixtures use only the example domain for targets', () => {

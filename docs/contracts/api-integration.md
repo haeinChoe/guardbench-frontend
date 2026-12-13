@@ -27,7 +27,7 @@
 | 사용자 선택 | Guardrail ID/version | OpenAI-compatible HTTP endpoint, 필수 model, 선택 revision |
 | 상세 Target | `targets.baseline`, `targets.candidate` | 단일 `target` |
 | 개별 결과 | baseline/candidate execution과 change type | Application 실행 상태, Evaluator verdict, assertion, evaluation outcome |
-| Quality Gate metrics | 고정 regression 지표 타입 | `assertion`, `execution`의 현재값·기준·통과 여부 또는 `null` |
+| Quality Gate metrics | 고정 regression 지표 타입 | `assertionPassRate`, `executionSuccessRate`, `responseReceiptRate` 각각의 현재값·반영 여부(`gating`)·기준·통과 여부 (`value`, `threshold`, `passed`는 nullable) |
 | Regression | 현재 Run 안에서 변화 계산 | 비교 가능한 과거 Run과 저장 결과를 별도 endpoint로 비교 |
 
 핵심 생성·결과·Evaluator 구현은 #27~#29와 #60~#61에서 완료됐다. Regression comparison API 소비는 #30/PR #71에서 구현됐고, #72/PR #88에서는 **Result Detail의 요약/진입점과 별도 Regression Detail 화면**으로 UI 책임을 분리한다.
@@ -41,30 +41,32 @@
 | Application HTTP endpoint | 테스트할 AI Application의 호출 주소 | `target.type`은 MVP에서 `HTTP_ENDPOINT`이고 `identifier`는 `http://` 또는 `https://` URI여야 한다. | “Application URL”처럼 사용자 목적에 맞는 이름을 사용한다. 내부 TargetReference나 provider 용어를 입력 라벨로 강제하지 않는다. |
 | model | OpenAI-compatible Chat Completions request body에 전달할 모델 식별자 | request와 response에서 필수이며 공백이 아닌 문자열이어야 한다. | Application이 인식하는 모델 식별자로 설명한다. Evaluator provider나 Guardrail ID와 혼동하지 않는다. |
 | revision | 사용자가 실행 대상을 구분하기 위한 배포·모델·commit 식별 문자열 | request에서는 선택 사항이다. 전달할 때는 공백이 아닌 문자열이어야 하며, 생략하면 response의 `target.revision`은 `null`이다. | endpoint가 같아도 배포 버전을 구분하고 싶을 때 입력한다. 서버가 검증하거나 해석한 실제 버전이라고 과장하지 않는다. |
-| assertion pass rate threshold | 해당 Run의 기대 일치율 최소 기준 | `qualityGatePolicy`에 포함할 때 0~1 숫자이며 execution 기준과 함께 필수다. | 화면에서는 0~100%로 입력받고 전송 직전에 0~1로 변환한다. |
-| execution success rate threshold | 해당 Run의 실행 성공률 최소 기준 | `qualityGatePolicy`에 포함할 때 0~1 숫자이며 assertion 기준과 함께 필수다. | 두 기준을 모두 비우면 객체를 합성하지 않고 서버 기본 정책을 사용한다. |
+| assertion pass rate (`assertionPassRate`) | 해당 Run의 기대 일치율 반영 여부(`gating`)와 최소 기준(`threshold`) | `qualityGatePolicy`와 내부 지표, `gating`, `threshold`는 모두 생략할 수 있다. `gating: true`이거나 생략 시 `threshold`를 비우면 서버 기본값을 쓰고, `gating: false`이면 두지 않는다. | 화면에서는 반영 토글을 그대로 `gating`으로 보내고, 기준값은 입력한 경우에만 0~1로 변환해 `threshold`로 보낸다. 비우면 생략한다. |
+| execution success rate (`executionSuccessRate`) | 해당 Run의 실행 성공률 반영 여부(`gating`)와 최소 기준(`threshold`) | `qualityGatePolicy`와 내부 지표, `gating`, `threshold`는 모두 생략할 수 있다. `gating: true`이거나 생략 시 `threshold`를 비우면 서버 기본값을 쓰고, `gating: false`이면 두지 않는다. | 반영하지 않는 지표는 기준 입력을 비활성화하고 요청에 `threshold`를 넣지 않는다. |
+| response receipt rate (`responseReceiptRate`) | 해당 Run의 Application 응답 수신률 반영 여부(`gating`)와 최소 기준(`threshold`) | `qualityGatePolicy`와 내부 지표, `gating`, `threshold`는 모두 생략할 수 있다. 기본값을 채운 결과 최소 1개 이상 반영해야 하며 `gating: false`이면 `threshold`를 두지 않는다. | 기본 설정(기대 일치율·실행 성공률 반영 및 기준값 비움, 응답 수신률 미반영)을 바꾸지 않으면 `qualityGatePolicy`를 생략해 서버 기본 정책을 사용한다. |
 
-생성 요청은 `testSuiteId`, `target`과 선택적인 `qualityGatePolicy`를 포함할 수 있다. 정책을 생략하면 backend 기본값을 사용한다. 상세 응답에서는 판정 시점의 정책을 각 metric의 `threshold`로 보존하므로 프론트가 기본값을 추정하지 않는다. 판정 모델 설정과 내부 분류 값은 프론트 계약에 포함하지 않는다.
+생성 요청은 `testSuiteId`, `target`과 선택적인 `qualityGatePolicy`를 포함할 수 있다. 정책을 생략하면 backend 기본값을 사용한다. 상세 응답에서는 판정 시점의 정책을 각 metric의 `gating`과 `threshold`로 보존하므로 프론트가 기본값을 추정하지 않는다. 판정 모델 설정과 내부 분류 값은 프론트 계약에 포함하지 않는다.
 
 ### 2.2 Quality Gate와 metrics의 nullable 구조
 
-Quality Gate에는 서로 다른 두 종류의 `null`이 있다.
+Quality Gate에는 진행 전과 종료 후의 서로 다른 상태가 있다.
 
 | 응답 상태 | 의미 | UI 처리 |
 | --- | --- | --- |
 | `qualityGate: null` | Run이 아직 진행 중이거나 Gate가 아직 결정되지 않았다. | `NOT_EVALUATED`로 바꾸지 않고 “평가 진행 전/결정 전” 상태로 표현한다. |
-| `qualityGate.status: NOT_EVALUATED`, `metrics: null` | Run은 종료됐지만 Gate를 계산할 수 없었다. | 종료된 평가 불가 상태로 표현하고 진행 중 상태와 구분한다. |
-| `qualityGate.status: PASS` 또는 `FAIL` | 현재 Run의 assertion과 실행 집계를 바탕으로 Gate가 결정됐다. | 각 metric의 `value`, `threshold`, `passed`를 표시하고 FAIL이면 기준 미달 이유를 설명한다. |
+| `qualityGate.status: NOT_EVALUATED` | Run은 종료됐지만 반영한 지표 중 측정할 수 없는 지표가 있어 판정을 완료하지 못했다. | 종료된 평가 불가 상태로 표현하되 함께 반환된 세 지표의 값·반영 여부를 표시한다. `value: null`인 지표는 “측정 불가”로 표시한다. |
+| `qualityGate.status: PASS` 또는 `FAIL` | 현재 Run의 반영 지표를 바탕으로 Gate가 결정됐다. | 세 지표의 `value`, `gating`, `threshold`, `passed`를 표시한다. 반영 지표(`gating: true`) 중 `passed: false`인 항목을 실패 이유로 설명하고, 비반영 지표(`gating: false`)는 “판정 미반영”으로 값만 표시한다. |
 
-`QualityGateRes.metrics`는 필드 자체는 required지만 값은 nullable이다. 값이 있으면 `additionalProperties: false`인 객체이며 `assertion`과 `execution`을 포함한다. 각 객체의 `value`와 `threshold`는 0~1의 서버 저장 비율이고 `passed`는 backend 판정이다. 호환용 flat 필드 `assertionPassRate`, `executionSuccessRate`도 required이지만 deprecated이며 새 UI는 nested evidence를 사용한다.
+`QualityGateRes.metrics`는 `qualityGate`가 존재하면 status와 관계없이 항상 존재하며 `additionalProperties: false`인 객체다. `assertionPassRate`, `executionSuccessRate`, `responseReceiptRate` 세 지표를 모두 포함하고, 각 객체의 `value`와 `threshold`는 0~1의 서버 저장 비율(또는 `null`), `gating`은 판정 반영 여부, `passed`는 backend 판정(`boolean | null`)이다.
 
 따라서 프론트엔드는 다음을 지킨다.
 
-- `status`와 각 metric의 `value`, `threshold`, `passed`는 서버 응답을 source of truth로 사용한다.
+- `status`와 각 metric의 `value`, `gating`, `threshold`, `passed`는 서버 응답을 source of truth로 사용한다.
 - 비율은 퍼센트로 formatting할 수 있지만 Gate status나 `passed`를 프론트에서 다시 계산하지 않는다.
-- FAIL에서는 `passed: false`인 metric만 실패 이유로 설명한다.
-- 기존 `candidateAssertionPassRate`, `securityRegressionRate`, `usabilityRegressionRate`를 새 계약으로 재사용하지 않는다.
-- `metrics: null`을 0% 객체로 바꾸거나 누락된 key를 추정하지 않는다.
+- FAIL에서는 `gating: true`이면서 `passed: false`인 metric만 실패 이유로 설명한다.
+- 비반영 지표(`gating: false`)는 판정 문장이나 실패 이유에 넣지 않고 기준 막대 영역에서 “판정 미반영”으로 값만 표시한다.
+- 기존 `candidateAssertionPassRate`, `securityRegressionRate`, `usabilityRegressionRate`나 제거된 이전 metric 필드를 재사용하지 않는다.
+- `value: null` 또는 `metrics: null`을 0% 객체로 바꾸거나 누락된 key를 추정하지 않는다.
 
 ## 3. 화면과 endpoint 추적
 
@@ -216,9 +218,9 @@ timeout, 공통 자동 재시도, 인증·권한 오류 UX, runtime schema valid
   - `model`은 OpenAI-compatible request body에 전달할 필수 non-blank 문자열이다.
   - `revision`은 선택적이며 공백 문자열을 보내지 않는다.
 - 선택적인 `qualityGatePolicy`
-  - `assertionPassRateThreshold`와 `executionSuccessRateThreshold`는 함께 포함한다.
-  - 화면의 0~100% 입력을 API의 0~1 값으로 변환한다.
-  - 두 입력을 모두 비우면 객체 자체를 보내지 않는다.
+  - 각 지표(`assertionPassRate`, `executionSuccessRate`, `responseReceiptRate`)와 `gating`, `threshold`는 모두 생략 가능하며, 생략한 값은 서버가 지표별 기본값으로 채운다.
+  - 화면에서는 각 지표의 반영 토글 값을 그대로 `gating`으로 보내고, 기준값 입력칸에 값이 있을 때만 0~100% 입력을 0~1로 변환해 `threshold`로 포함한다. 기준값 입력칸이 비어 있거나 반영하지 않는 지표면 `threshold`를 보내지 않는다.
+  - 최소 1개 지표는 `gating: true`여야 하며, 기본 설정(기대 일치율·실행 성공률 반영 및 기준값 비움, 응답 수신률 미반영)을 바꾸지 않으면 `qualityGatePolicy` 자체를 생략한다.
 
 사용자에게 Evaluator provider/type, Guardrail identifier/version, Snapshot identity를 요구하거나 request에 추가하지 않는다. `additionalProperties: false`이므로 화면 전용 필드를 body에 섞지 않는다.
 
@@ -244,8 +246,8 @@ timeout, 공통 자동 재시도, 인증·권한 오류 UX, runtime schema valid
 - `FAILED`를 Run status로 만들지 않는다.
 - Gate `FAIL`과 execution `ERROR`를 같은 실패로 표현하지 않는다.
 - `qualityGate = null`과 종료 후 `qualityGate.status = NOT_EVALUATED`를 구분한다.
-- `QualityGateRes.metrics`는 Gate가 `NOT_EVALUATED`이면 `null`이다.
-- PASS/FAIL metrics는 `assertion`과 `execution`의 현재값·기준·통과 여부를 사용하며 모두 서버 저장 값을 표시한다.
+- `QualityGateRes.metrics`는 Gate가 `NOT_EVALUATED`여도 존재하며, 세 지표의 `value`, `gating`, `threshold`, `passed`를 서버 저장 값 그대로 표시한다.
+- PASS/FAIL metrics는 `assertionPassRate`, `executionSuccessRate`, `responseReceiptRate` 각각의 서버 저장 값을 표시하고, `value: null`은 측정 불가로, `gating: false`는 판정 미반영으로 구분한다.
 
 ## 7. Polling과 결과 조회
 

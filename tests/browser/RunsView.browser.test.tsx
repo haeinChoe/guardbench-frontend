@@ -142,3 +142,32 @@ test('an empty run history keeps the empty-history message without a reset actio
   await expect.element(screen.getByText('검색어나 상태 조건에 맞는 실행이 없습니다.')).not.toBeInTheDocument();
   expect(requests).toHaveLength(1);
 });
+
+test('the side panel shows failed responseReceiptRate and unmeasurable NOT_EVALUATED reasons from server metrics', async () => {
+  const failedReceiptRun: TestRunListItemRes = {
+    ...finishedRun,
+    id: 14,
+    qualityGateStatus: 'FAIL',
+    qualityGateMetrics: {
+      assertionPassRate: { value: 0.5, gating: false, threshold: null, passed: null },
+      executionSuccessRate: { value: 0.5, gating: false, threshold: null, passed: null },
+      responseReceiptRate: { value: 0.7, gating: true, threshold: 0.9, passed: false },
+    },
+  };
+  const unevaluatedRun: TestRunListItemRes = {
+    ...finishedRun,
+    id: 15,
+    executionOutcome: 'ERROR',
+    qualityGateStatus: 'NOT_EVALUATED',
+    qualityGateMetrics: {
+      assertionPassRate: { value: null, gating: true, threshold: 0.95, passed: null },
+      executionSuccessRate: { value: 0, gating: false, threshold: null, passed: null },
+      responseReceiptRate: { value: 0.33, gating: false, threshold: null, passed: null },
+    },
+  };
+  const { screen } = await renderRunsView([failedReceiptRun, unevaluatedRun]);
+
+  await expect.element(screen.getByText('응답 수신률 70.00%가 최소 기준 90.00%에 미달했습니다.')).toBeVisible();
+  await screen.getByRole('button', { name: 'Run #15 요약 보기' }).click();
+  await expect.element(screen.getByText('기대 일치율을 측정할 수 없어 판정을 완료하지 못했습니다.')).toBeVisible();
+});

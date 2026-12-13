@@ -38,10 +38,9 @@ test('headline counts failed Gates from server status and lists failed metrics a
     id: 21,
     qualityGateStatus: 'FAIL',
     qualityGateMetrics: {
-      assertionPassRate: 0.99,
-      executionSuccessRate: 1,
-      assertion: { value: 0.99, threshold: 0.95, passed: false },
-      execution: { value: 1, threshold: 0.95, passed: true },
+      assertionPassRate: { value: 0.99, gating: true, threshold: 0.95, passed: false },
+      executionSuccessRate: { value: 1, gating: true, threshold: 0.95, passed: true },
+      responseReceiptRate: { value: 1, gating: false, threshold: null, passed: null },
     },
   });
   const runningRun = run({ id: 22, status: 'RUNNING', executionOutcome: null, qualityGateStatus: null, progress: { processedTestCaseCount: 3, percent: 30 } });
