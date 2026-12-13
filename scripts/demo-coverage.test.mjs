@@ -20,8 +20,8 @@ const data = async (endpoint) => {
 
 before(async () => {
   demo.reset();
-  for (const id of [51, 301, 331, 351, 371, 9101, 9102, 9103]) runs.set(id, await data(`/test-runs/${id}`));
-  for (const id of [51, 301, 331, 351, 371]) results.set(id, (await data(`/test-runs/${id}/results?size=100`)).items);
+  for (const id of [51, 61, 301, 331, 351, 371, 391, 9101, 9102, 9103]) runs.set(id, await data(`/test-runs/${id}`));
+  for (const id of [51, 61, 301, 331, 351, 371, 391]) results.set(id, (await data(`/test-runs/${id}/results?size=100`)).items);
   for (const [current, past] of [[351, 331], [351, 301], [331, 301]]) {
     comparisons.set(`${current}:${past}`, await data(`/test-runs/${current}/comparisons/${past}`));
   }
@@ -141,4 +141,31 @@ test('quality gate coverage includes failed gating, NOT_EVALUATED with non-null 
 
 test('fixtures use only the example domain for targets', () => {
   for (const run of runs.values()) assert.match(run.target.identifier, /^https:\/\/target\.example\.com\//);
+});
+
+test('target observation coverage includes mixed status codes, missing headers, timeouts, retries, and zero-sample runs', () => {
+  const mixedRun = runs.get(391);
+  const statuses = mixedRun.targetObservationSummary.httpStatusCounts.map((entry) => entry.httpStatus);
+  assert.ok(statuses.some((status) => status >= 200 && status < 300));
+  assert.ok(statuses.some((status) => status >= 400 && status < 500));
+  assert.ok(statuses.some((status) => status >= 500 && status < 600));
+  assert.ok(mixedRun.targetObservationSummary.noHeaderCount > 0);
+  assert.ok(mixedRun.targetObservationSummary.timeoutCount > 0);
+  assert.ok(someResult(391, (item) => item.executionStatus !== 'NOT_STARTED' && item.targetObservation.httpStatus === null));
+  assert.ok(someResult(391, (item) => item.executionStatus === 'TIMED_OUT' && item.error?.code === 'PROVIDER_TIMEOUT'));
+  assert.ok(someResult(391, (item) => item.executionStatus === 'SUCCEEDED' && item.targetObservation.attemptCount > 1));
+  assert.ok(someResult(301, (item) => item.executionStatus === 'SUCCEEDED' && item.targetObservation.attemptCount > 1));
+
+  const zeroSampleRun = runs.get(61);
+  assert.equal(zeroSampleRun.status, 'FINISHED');
+  assert.deepEqual(zeroSampleRun.targetObservationSummary.responseTimeMs, {
+    sampleCount: 0,
+    p50Ms: null,
+    p95Ms: null,
+    p99Ms: null,
+    maxMs: null,
+  });
+  assert.deepEqual(zeroSampleRun.targetObservationSummary.httpStatusCounts, []);
+  assert.ok(zeroSampleRun.targetObservationSummary.timeoutCount > 0);
+  assert.ok(zeroSampleRun.targetObservationSummary.noHeaderCount > 0);
 });

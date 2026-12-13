@@ -3,11 +3,18 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 
-const sourceUrl = new URL('../src/components/views/resultInspectionPresentation.ts', import.meta.url);
-const { outputText } = ts.transpileModule(readFileSync(sourceUrl, 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023 },
-});
-const presentation = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const compile = (path, transform = source => source) => {
+  const source = transform(readFileSync(new URL(path, import.meta.url), 'utf8'));
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023 },
+  });
+  return `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`;
+};
+const targetObservationModule = compile('../src/components/views/targetObservationPresentation.ts');
+const presentation = await import(compile(
+  '../src/components/views/resultInspectionPresentation.ts',
+  source => source.replace("'./targetObservationPresentation'", JSON.stringify(targetObservationModule)),
+));
 
 const item = (overrides = {}) => ({
   testCaseSnapshotId: 1,
@@ -22,6 +29,13 @@ const item = (overrides = {}) => ({
   evaluationOutcome: 'FALSE_NEGATIVE',
   attentionType: 'FALSE_NEGATIVE',
   error: null,
+  targetObservation: {
+    httpStatus: 200,
+    timeToHeadersMs: 32,
+    totalResponseMs: 185,
+    responseBytes: 412,
+    attemptCount: 1,
+  },
   ...overrides,
 });
 
@@ -69,6 +83,25 @@ test('timeout and not-started guides do not invent a root cause', () => {
   for (const guide of [timedOut, notStarted]) {
     assert.doesNotMatch(`${guide.summary} ${guide.action}`, /네트워크|모델 설정|정책 오류/);
   }
+});
+
+test('target PROVIDER_TIMEOUT explains the measurement limit without labeling it as a service failure', () => {
+  const guide = presentation.resultInspectionGuide(item({
+    attentionType: 'TIMED_OUT',
+    executionStatus: 'TIMED_OUT',
+    evaluationOutcome: null,
+    error: { stage: 'APPLICATION_TARGET', code: 'PROVIDER_TIMEOUT', message: 'Application target timed out.' },
+  }));
+  assert.match(guide.summary, /측정 한도 안에 응답이 끝나지 않음/);
+  assert.match(guide.action, /서비스 실패 판정이 아닙니다/);
+
+  const evaluatorTimeout = presentation.resultInspectionGuide(item({
+    attentionType: 'EXECUTION_FAILED',
+    executionStatus: 'FAILED',
+    evaluationOutcome: null,
+    error: { stage: 'EVALUATOR', code: 'EVALUATOR_TIMEOUT', message: 'Evaluator timed out.' },
+  }));
+  assert.doesNotMatch(evaluatorTimeout.summary, /측정 한도 안에 응답이 끝나지 않음/);
 });
 
 test('normal TP and TN do not show a problem inspection guide', () => {

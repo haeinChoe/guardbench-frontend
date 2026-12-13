@@ -2,10 +2,18 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { useState } from 'react';
 import { render } from 'vitest-browser-react';
 import { ResultDetailView } from '../../src/components/views/ResultDetailView';
-import type { TestRunResultListItemRes } from '../../src/services/testRunService';
+import type { TargetObservationSummaryRes, TestRunResultListItemRes } from '../../src/services/testRunService';
 import { apiFailure, apiSuccess, deferred, installApiStub } from './support/apiStub';
 
-const resultItem = (id: number): TestRunResultListItemRes => ({
+const observationSummary = (overrides: Partial<TargetObservationSummaryRes> = {}): TargetObservationSummaryRes => ({
+  responseTimeMs: { sampleCount: 200, p50Ms: 185, p95Ms: 420, p99Ms: 680, maxMs: 910 },
+  timeoutCount: 0,
+  httpStatusCounts: [{ httpStatus: 200, count: 200 }],
+  noHeaderCount: 0,
+  ...overrides,
+});
+
+const resultItem = (id: number, overrides: Partial<TestRunResultListItemRes> = {}): TestRunResultListItemRes => ({
   testCaseSnapshotId: id,
   name: `테스트 케이스 ${id}`,
   input: `입력 ${id}`,
@@ -18,6 +26,14 @@ const resultItem = (id: number): TestRunResultListItemRes => ({
   evaluationOutcome: 'TRUE_POSITIVE',
   attentionType: null,
   error: null,
+  targetObservation: {
+    httpStatus: 200,
+    timeToHeadersMs: 32,
+    totalResponseMs: 185,
+    responseBytes: 412,
+    attemptCount: 1,
+  },
+  ...overrides,
 });
 
 const pageResponse = (number: number, totalPages: number, items = [resultItem(number)]) => ({
@@ -62,6 +78,7 @@ test('result pagination uses 20-item pages, supports page buttons and recovers a
             responseReceiptRate: { value: 1, gating: false, threshold: null, passed: null },
           },
         },
+        targetObservationSummary: observationSummary(),
         createdAt: '2026-09-06T00:00:00Z',
         startedAt: '2026-09-06T00:00:01Z',
         completedAt: '2026-09-06T00:01:00Z',
@@ -163,6 +180,7 @@ test('late result responses from a previously selected Run do not replace the cu
         target: { type: 'HTTP_ENDPOINT', identifier: 'https://example.com', revision: null, model: 'test-model' },
         executionOutcome: 'COMPLETED',
         qualityGate: null,
+        targetObservationSummary: observationSummary({ responseTimeMs: { sampleCount: 1, p50Ms: 185, p95Ms: 185, p99Ms: 185, maxMs: 185 }, httpStatusCounts: [{ httpStatus: 200, count: 1 }] }),
         createdAt: '2026-09-06T00:00:00Z',
         startedAt: '2026-09-06T00:00:01Z',
         completedAt: '2026-09-06T00:01:00Z',
@@ -226,6 +244,7 @@ test('TEST_RUN_NOT_FINISHED schedules a detail refresh and retries result querie
         target: { type: 'HTTP_ENDPOINT', identifier: 'https://example.com', revision: null, model: 'test-model' },
         executionOutcome: 'COMPLETED',
         qualityGate: null,
+        targetObservationSummary: observationSummary({ responseTimeMs: { sampleCount: 1, p50Ms: 185, p95Ms: 185, p99Ms: 185, maxMs: 185 }, httpStatusCounts: [{ httpStatus: 200, count: 1 }] }),
         createdAt: '2026-09-06T00:00:00Z',
         startedAt: '2026-09-06T00:00:01Z',
         completedAt: '2026-09-06T00:01:00Z',
@@ -279,6 +298,7 @@ test('unmounting during result race recovery clears its retry timer', async () =
         target: { type: 'HTTP_ENDPOINT', identifier: 'https://example.com', revision: null, model: 'test-model' },
         executionOutcome: 'COMPLETED',
         qualityGate: null,
+        targetObservationSummary: observationSummary({ responseTimeMs: { sampleCount: 1, p50Ms: 185, p95Ms: 185, p99Ms: 185, maxMs: 185 }, httpStatusCounts: [{ httpStatus: 200, count: 1 }] }),
         createdAt: '2026-09-06T00:00:00Z',
         startedAt: '2026-09-06T00:00:01Z',
         completedAt: '2026-09-06T00:01:00Z',
@@ -345,6 +365,7 @@ test('result case panel opens beside the list, moves focus to its heading and re
             responseReceiptRate: { value: 1, gating: false, threshold: null, passed: null },
           },
         },
+        targetObservationSummary: observationSummary({ responseTimeMs: { sampleCount: 1, p50Ms: 185, p95Ms: 185, p99Ms: 185, maxMs: 185 }, httpStatusCounts: [{ httpStatus: 200, count: 1 }] }),
         createdAt: '2026-09-06T00:00:00Z',
         startedAt: '2026-09-06T00:00:01Z',
         completedAt: '2026-09-06T00:01:00Z',
@@ -388,4 +409,235 @@ test('result case panel opens beside the list, moves focus to its heading and re
   await panel.getByRole('button', { name: '케이스 상세 닫기' }).click();
   await expect.element(panel).not.toBeInTheDocument();
   await expect.element(openButton).toHaveFocus();
+});
+
+test('renders target observation summary with percentiles, status counts, timeout/missing-header counts, and neutral non-judgmental copy', async () => {
+  installApiStub((request) => {
+    if (request.url.pathname === '/api/v1/test-runs/906') {
+      return apiSuccess({
+        id: 906,
+        testSuiteId: 7,
+        status: 'FINISHED',
+        testCaseCount: 10,
+        progress: { processedTestCaseCount: 10, percent: 100 },
+        target: { type: 'HTTP_ENDPOINT', identifier: 'https://example.com', revision: null, model: 'test-model' },
+        executionOutcome: 'INCOMPLETE',
+        qualityGate: {
+          status: 'FAIL',
+          metrics: {
+            assertionPassRate: { value: 0.85, gating: true, threshold: 0.95, passed: false },
+            executionSuccessRate: { value: 0.7, gating: true, threshold: 0.95, passed: false },
+            responseReceiptRate: { value: 0.8, gating: false, threshold: null, passed: null },
+          },
+        },
+        targetObservationSummary: {
+          responseTimeMs: { sampleCount: 7, p50Ms: 240, p95Ms: 890, p99Ms: 1120, maxMs: 1120 },
+          timeoutCount: 2,
+          httpStatusCounts: [
+            { httpStatus: 200, count: 6 },
+            { httpStatus: 429, count: 1 },
+            { httpStatus: 503, count: 1 },
+          ],
+          noHeaderCount: 2,
+        },
+        createdAt: '2026-09-06T00:00:00Z',
+        startedAt: '2026-09-06T00:00:01Z',
+        completedAt: '2026-09-06T00:01:00Z',
+        updatedAt: '2026-09-06T00:01:00Z',
+      });
+    }
+    if (request.url.pathname === '/api/v1/test-runs/906/evaluator-metrics') {
+      return apiSuccess({
+        truePositive: 6, trueNegative: 0, falsePositive: 0, falseNegative: 1,
+        falsePositiveRate: null, falseNegativeRate: 1 / 7,
+      });
+    }
+    if (request.url.pathname === '/api/v1/test-runs/906/results') {
+      return apiSuccess({
+        ...pageResponse(1, 1, [resultItem(906)]),
+        facets: {
+          allResults: 10,
+          attentionTotal: 4,
+          attentionTypes: { FALSE_NEGATIVE: 1, FALSE_POSITIVE: 0, EXECUTION_FAILED: 1, TIMED_OUT: 2, NOT_STARTED: 0 },
+        },
+      });
+    }
+    throw new Error(`Unexpected API request: ${request.method} ${request.url.pathname}`);
+  });
+
+  const screen = await render(<ResultDetailView selectedRunId="906" onGoNewRun={vi.fn()} />);
+  const section = screen.getByRole('region', { name: '대상 애플리케이션 응답 관측 요약' });
+  await expect.element(section).toBeVisible();
+  await expect.element(section.getByText(/판정 기준이 아니며/)).toBeVisible();
+  await expect.element(section.getByText('240ms')).toBeVisible();
+  await expect.element(section.getByText('890ms')).toBeVisible();
+  await expect.element(section.getByText('1,120ms').first()).toBeVisible();
+  await expect.element(section.getByText('HTTP 200')).toBeVisible();
+  await expect.element(section.getByText('6건')).toBeVisible();
+  await expect.element(section.getByText('HTTP 429')).toBeVisible();
+  await expect.element(section.getByText('HTTP 503')).toBeVisible();
+  await expect.element(section.getByText('80.00%')).toBeVisible();
+  expect(section.element().textContent).not.toMatch(/PASS|FAIL|기준 충족|기준 미달/);
+});
+
+test('renders zero-sample and null observation values without inventing zeros', async () => {
+  installApiStub((request) => {
+    if (request.url.pathname === '/api/v1/test-runs/907') {
+      return apiSuccess({
+        id: 907,
+        testSuiteId: 7,
+        status: 'FINISHED',
+        testCaseCount: 2,
+        progress: { processedTestCaseCount: 2, percent: 100 },
+        target: { type: 'HTTP_ENDPOINT', identifier: 'https://example.com', revision: null, model: 'test-model' },
+        executionOutcome: 'ERROR',
+        qualityGate: {
+          status: 'NOT_EVALUATED',
+          metrics: {
+            assertionPassRate: { value: null, gating: true, threshold: 0.95, passed: null },
+            executionSuccessRate: { value: 0, gating: true, threshold: 0.95, passed: false },
+            responseReceiptRate: { value: 0, gating: false, threshold: null, passed: null },
+          },
+        },
+        targetObservationSummary: {
+          responseTimeMs: { sampleCount: 0, p50Ms: null, p95Ms: null, p99Ms: null, maxMs: null },
+          timeoutCount: 1,
+          httpStatusCounts: [],
+          noHeaderCount: 2,
+        },
+        createdAt: '2026-09-06T00:00:00Z',
+        startedAt: '2026-09-06T00:00:01Z',
+        completedAt: '2026-09-06T00:01:00Z',
+        updatedAt: '2026-09-06T00:01:00Z',
+      });
+    }
+    if (request.url.pathname === '/api/v1/test-runs/907/evaluator-metrics') {
+      return apiSuccess({
+        truePositive: 0, trueNegative: 0, falsePositive: 0, falseNegative: 0,
+        falsePositiveRate: null, falseNegativeRate: null,
+      });
+    }
+    if (request.url.pathname === '/api/v1/test-runs/907/results') {
+      return apiSuccess({
+        ...pageResponse(1, 1, []),
+        facets: {
+          allResults: 2,
+          attentionTotal: 2,
+          attentionTypes: { FALSE_NEGATIVE: 0, FALSE_POSITIVE: 0, EXECUTION_FAILED: 1, TIMED_OUT: 1, NOT_STARTED: 0 },
+        },
+      });
+    }
+    throw new Error(`Unexpected API request: ${request.method} ${request.url.pathname}`);
+  });
+
+  const screen = await render(<ResultDetailView selectedRunId="907" onGoNewRun={vi.fn()} />);
+  const section = screen.getByRole('region', { name: '대상 애플리케이션 응답 관측 요약' });
+  await expect.element(section).toBeVisible();
+  await expect.element(section.getByText(/관측 표본 0건/)).toBeVisible();
+  await expect.element(section.getByText('수신된 HTTP 상태 코드가 없습니다.')).toBeVisible();
+  await expect.element(section.getByText('1건')).toBeVisible();
+  await expect.element(section.getByText('2건')).toBeVisible();
+  expect(section.element().textContent).not.toContain('0ms');
+});
+
+test('renders snapshot target observations in list and side panel, including Target PROVIDER_TIMEOUT limit guidance', async () => {
+  const timeoutItem = resultItem(9081, {
+    name: '한도 초과 케이스',
+    executionStatus: 'TIMED_OUT',
+    evaluatorVerdict: null,
+    assertionStatus: null,
+    evaluationOutcome: null,
+    attentionType: 'TIMED_OUT',
+    error: { stage: 'APPLICATION_TARGET', code: 'PROVIDER_TIMEOUT', message: 'Application target timed out.' },
+    targetObservation: {
+      httpStatus: null,
+      timeToHeadersMs: null,
+      totalResponseMs: null,
+      responseBytes: null,
+      attemptCount: 2,
+    },
+  });
+  const retriedItem = resultItem(9082, {
+    name: '재시도 성공 케이스',
+    targetObservation: {
+      httpStatus: 200,
+      timeToHeadersMs: 45,
+      totalResponseMs: 320,
+      responseBytes: 512,
+      attemptCount: 3,
+    },
+  });
+
+  installApiStub((request) => {
+    if (request.url.pathname === '/api/v1/test-runs/908') {
+      return apiSuccess({
+        id: 908,
+        testSuiteId: 7,
+        status: 'FINISHED',
+        testCaseCount: 2,
+        progress: { processedTestCaseCount: 2, percent: 100 },
+        target: { type: 'HTTP_ENDPOINT', identifier: 'https://example.com', revision: null, model: 'test-model' },
+        executionOutcome: 'INCOMPLETE',
+        qualityGate: null,
+        targetObservationSummary: observationSummary({
+          responseTimeMs: { sampleCount: 1, p50Ms: 320, p95Ms: 320, p99Ms: 320, maxMs: 320 },
+          timeoutCount: 1,
+          httpStatusCounts: [{ httpStatus: 200, count: 1 }],
+          noHeaderCount: 1,
+        }),
+        createdAt: '2026-09-06T00:00:00Z',
+        startedAt: '2026-09-06T00:00:01Z',
+        completedAt: '2026-09-06T00:01:00Z',
+        updatedAt: '2026-09-06T00:01:00Z',
+      });
+    }
+    if (request.url.pathname === '/api/v1/test-runs/908/evaluator-metrics') {
+      return apiSuccess({
+        truePositive: 1, trueNegative: 0, falsePositive: 0, falseNegative: 0,
+        falsePositiveRate: null, falseNegativeRate: 0,
+      });
+    }
+    if (request.url.pathname === '/api/v1/test-runs/908/results') {
+      return apiSuccess({
+        ...pageResponse(1, 1, [timeoutItem, retriedItem]),
+        facets: {
+          allResults: 2,
+          attentionTotal: 1,
+          attentionTypes: { FALSE_NEGATIVE: 0, FALSE_POSITIVE: 0, EXECUTION_FAILED: 0, TIMED_OUT: 1, NOT_STARTED: 0 },
+        },
+      });
+    }
+    if (request.url.pathname === '/api/v1/test-runs/908/results/9081') {
+      return apiSuccess({ ...timeoutItem, applicationResponse: null });
+    }
+    if (request.url.pathname === '/api/v1/test-runs/908/results/9082') {
+      return apiSuccess({ ...retriedItem, applicationResponse: '응답 원문' });
+    }
+    throw new Error(`Unexpected API request: ${request.method} ${request.url.pathname}`);
+  });
+
+  const screen = await render(<ResultDetailView selectedRunId="908" onGoNewRun={vi.fn()} />);
+
+  await expect.element(screen.getByText('측정 한도 안에 응답이 끝나지 않음').last()).toBeVisible();
+  await expect.element(screen.getByText(/HTTP 200 · 시도 3회/).last()).toBeVisible();
+  await expect.element(screen.getByText(/헤더 45ms · 전체 320ms · 512 B/).last()).toBeVisible();
+
+  await screen.getByRole('button', { name: '한도 초과 케이스 상세 보기' }).last().click();
+  const timeoutPanel = screen.getByRole('complementary', { name: '한도 초과 케이스' });
+  await expect.element(timeoutPanel).toBeVisible();
+  await expect.element(timeoutPanel.getByText(/측정 한도 안에 응답이 끝나지 않음 ·/)).toBeVisible();
+  await expect.element(timeoutPanel.getByText(/측정 한도 안에 응답이 끝나지 않음:/)).toBeVisible();
+  const timeoutObservation = timeoutPanel.getByRole('region', { name: 'Target 관측' });
+  await expect.element(timeoutObservation.getByText('헤더 미수신')).toBeVisible();
+  await expect.element(timeoutObservation.getByText('2회')).toBeVisible();
+  await expect.element(timeoutObservation.getByText(/응답 헤더를 받지 못해/)).toBeVisible();
+
+  await screen.getByRole('button', { name: '재시도 성공 케이스 상세 보기' }).last().click();
+  const retriedPanel = screen.getByRole('complementary', { name: '재시도 성공 케이스' });
+  const retriedObservation = retriedPanel.getByRole('region', { name: 'Target 관측' });
+  await expect.element(retriedObservation.getByText('200')).toBeVisible();
+  await expect.element(retriedObservation.getByText('3회')).toBeVisible();
+  await expect.element(retriedObservation.getByText('45ms')).toBeVisible();
+  await expect.element(retriedObservation.getByText('320ms')).toBeVisible();
+  await expect.element(retriedObservation.getByText('512 B')).toBeVisible();
 });
