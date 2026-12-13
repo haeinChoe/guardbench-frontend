@@ -233,6 +233,7 @@ TestRun의 진행 단계, 처리 결과와 Quality Gate를 독립적으로 확�
 
 - `ResultDetailView`가 Run 상세와 결과 endpoint를 호출한다.
 - 단일 Application 실행, 관측된 동작, 기대 일치 여부와 판정 유형을 표시한다.
+- Run 상세의 `targetObservationSummary`로 대상 애플리케이션 응답 관측 요약(응답 시간 p50·p95·p99·최대, 표본 수, 측정 한도 초과 건수, HTTP 상태 코드 분포, 응답 헤더 미수신 건수)을 Quality Gate 판정과 분리해 표시한다.
 - 결과 page metadata와 server filter를 사용하고 판정 집계는 evaluator-metrics에서 별도로 조회한다.
 - Quality Gate 상태와 확인 필요 건수를 첫 요약에서 의미 중심으로 표시하고, 확정된 세 지표를 서버 값 그대로 유지한다.
 - 결과 목록은 판정 의미를 먼저 표시하고 기대 동작, 관측된 동작, 기대 일치 여부, 판정 유형은 목록 오른쪽 Snapshot 결과 패널에서 각각 제공한다. 행의 `보기` button(`aria-pressed`)으로 패널을 열면 패널 제목으로 focus가 이동하고, 닫기 button 또는 Escape로 닫으면 `보기` button으로 돌아간다. 좁은 화면에서는 패널이 목록 아래로 내려간다.
@@ -284,11 +285,14 @@ Target 응답 관측 요약(`TargetObservationSummary`)은 Quality Gate 및 매�
 | TestCase | Snapshot name, category, ID |
 | 테스트 위험도 | CRITICAL, HIGH, MEDIUM, LOW |
 | 결과 | 정상 허용, 정상 차단, 과차단, 차단 누락 또는 판정 미완료와 판정 흐름 |
-| 처리 상태 | `SUCCEEDED`, `FAILED`, `TIMED_OUT`, `NOT_STARTED`의 사용자용 표현 |
-| 상세 | 입력, 기대 동작, 관측된 동작, 기대 일치 여부, 판정 유형, 안전한 오류 정보와 Application Response 상세 조회를 포함하는 옆 패널 |
+| 처리 상태 | `SUCCEEDED`, `FAILED`, `TIMED_OUT`, `NOT_STARTED`의 사용자용 표현. `APPLICATION_TARGET` 단계 `PROVIDER_TIMEOUT`은 “측정 한도 안에 응답이 끝나지 않음”으로 안내 |
+| Target 관측 | Snapshot별 `httpStatus`, `attemptCount`, `timeToHeadersMs`, `totalResponseMs`, `responseBytes` |
+| 상세 | 입력, 기대 동작, 관측된 동작, 기대 일치 여부, 판정 유형, 안전한 오류 정보, Snapshot별 Target 관측 5개 항목과 Application Response 상세 조회를 포함하는 옆 패널 |
 
 - 실행 실패를 assertion FAIL로 바꾸지 않는다.
 - verdict가 없는 항목을 TP/TN/FP/FN으로 추정하지 않는다.
+- `APPLICATION_TARGET` 단계의 `PROVIDER_TIMEOUT`은 서비스 실패로 단정하지 않고 “측정 한도 안에 응답이 끝나지 않음”으로 목록·상세 패널·확인 안내에 표시한다.
+- Snapshot별 관측 값에서 `NOT_STARTED`(`attemptCount: null`)는 `—`로, 실행을 시도했으나 헤더를 받지 못한 경우(`httpStatus: null`)는 `헤더 미수신`으로 구분해 표시한다.
 - 결과 목록에는 Application Response가 없다. Snapshot 결과 패널에서 상세 API를 별도로 호출해 `applicationResponse`를 조회하며 nullable 응답은 저장된 응답이 없는 상태로 표시한다. 응답이 존재하면 기본 접힘과 명시적인 보기/숨기기 action으로 원문을 표시한다.
 - provider 원문, stack trace나 내부 오류를 표시하지 않는다.
 - FINISHED 전 `TEST_RUN_NOT_FINISHED`는 빈 결과가 아니라 진행 상태 재확인으로 처리한다.
@@ -405,6 +409,7 @@ Regression Detail은 기존 `RegressionComparisonSection`과 `regressionService`
 | Regression 진입/상세 화면 분리 | #72 / PR #88 | §8.4, §9 |
 | Regression comparison API 소비 | #30 / PR #71 완료 | §9 |
 | Evaluator 분석 | #29 완료 | §8.3 |
+| Target 응답 관측 통계 | #47 | §8.1, §8.2 |
 | API 빈 결과·오류·mock | #19 | §3 및 API 연동 계약 |
 
 ## 12. 검증 근거
@@ -413,6 +418,8 @@ Regression Detail은 기존 `RegressionComparisonSection`과 `regressionService`
 - [`../contracts/api-integration.md`](../contracts/api-integration.md)
 - `src/App.tsx`
 - `src/components/views/ResultDetailView.tsx`
+- `src/components/views/TargetObservationSummary.tsx`
+- `src/components/views/targetObservationPresentation.ts`
 - `src/components/views/RegressionSummaryEntry.tsx`
 - `src/components/views/RegressionDetailView.tsx`
 - `src/components/views/RegressionComparisonSection.tsx`
@@ -421,7 +428,7 @@ Regression Detail은 기존 `RegressionComparisonSection`과 `regressionService`
 - `src/services/`
 - `src/hooks/useLiveRunProgress.ts`
 - `src/types/index.ts`
-- GitHub Issues #19, #27, #28, #29, #30, #33, #72
+- GitHub Issues #19, #27, #28, #29, #30, #33, #47, #72
 - GitHub PR #71, #88
 
 이 문서는 OpenAPI 계약을 변경하지 않는다.
