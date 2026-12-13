@@ -268,6 +268,13 @@ lifecycle 완료는 Quality Gate PASS와 별개의 상태다.
 오판정도 포함하므로 “평가 성공”이 아니라 “평가 완료”라고 표현한다. Quality Gate PASS는 Attention
 결과가 0건이라는 의미로 사용하지 않는다.
 
+Target 응답 관측 요약(`TargetObservationSummary`)은 Quality Gate 및 매트릭스 아래에 별도 섹션으로 표시한다.
+
+- 이 요약은 판정 기준이 아니며 통과·실패 색상 강조나 PASS/FAIL 문구를 쓰지 않는다.
+- 응답 시간 분포는 본문을 끝까지 받은 표본 수(`sampleCount`)와 `p50Ms`, `p95Ms`, `p99Ms`, `maxMs`를 서버 값 그대로 표시하고, 표본이 0건이거나 값이 `null`이면 `0ms`로 바꾸지 않고 `—`와 표본 0건 안내를 표시한다.
+- 분포에서 제외된 `APPLICATION_TARGET` 한도 초과 건수(`timeoutCount`), 실행을 시도했으나 응답 헤더를 받지 못한 건수(`noHeaderCount`), 상태 코드별 건수(`httpStatusCounts`)를 함께 표시한다. 상태 코드 분포가 비어 있으면 수신된 HTTP 상태 코드가 없음을 안내한다.
+- 실행 중인 Run이면 지금까지 끝난 Snapshot만으로 계산한 값임을 안내한다. 응답 수신률은 `qualityGate.metrics.responseReceiptRate.value`를 판정 문구 없이 함께 표시한다.
+
 ### 8.2 개별 결과 (`Current behavior`)
 
 `GET /api/v1/test-runs/{testRunId}/results`의 paginated item을 다음 의미 중심 열로 표시한다.
