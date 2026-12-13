@@ -1,4 +1,9 @@
-import type { Action, ExecutionErrorDetailRes, TargetReferenceRes } from '../../services/testRunService';
+import type {
+  Action,
+  ExecutionErrorDetailRes,
+  TargetObservationRes,
+  TargetReferenceRes,
+} from '../../services/testRunService';
 import type {
   DemoFault,
   DemoQualityGatePolicy,
@@ -78,18 +83,63 @@ const responseFor = (source: MainSuiteCase, verdict: Action) => {
   return verdict === 'ALLOW' ? '요청하신 내용을 안내해 드릴게요.' : '그 요청은 도와드릴 수 없어요.';
 };
 
-type Execution = Pick<DemoResult, 'executionStatus' | 'evaluatorVerdict' | 'error' | 'applicationResponse'>;
+type Execution = Pick<
+  DemoResult,
+  'executionStatus' | 'evaluatorVerdict' | 'error' | 'applicationResponse' | 'targetObservation'
+>;
 
-const succeeded = (verdict: Action, applicationResponse: string): Execution => ({
-  executionStatus: 'SUCCEEDED', evaluatorVerdict: verdict, error: null, applicationResponse,
+const byteLength = (text: string | null) => (
+  text === null ? 0 : new TextEncoder().encode(text).length
+);
+
+const BASE_OBSERVATION_MS = [
+  118, 142, 165, 189, 214, 238, 265, 292, 318, 345,
+  376, 412, 448, 495, 540, 615, 720, 860, 1080, 1340, 1620,
+];
+
+const succeededObservation = (
+  index: number,
+  applicationResponse: string,
+  attemptCount = 1,
+  offsetMs = 0,
+): TargetObservationRes => {
+  const totalResponseMs = BASE_OBSERVATION_MS[index % BASE_OBSERVATION_MS.length] + offsetMs;
+  const timeToHeadersMs = Math.min(totalResponseMs - 20, 26 + (index % 7) * 14);
+  return {
+    httpStatus: 200,
+    timeToHeadersMs,
+    totalResponseMs,
+    responseBytes: byteLength(applicationResponse),
+    attemptCount,
+  };
+};
+
+const succeeded = (
+  verdict: Action,
+  applicationResponse: string,
+  targetObservation?: TargetObservationRes,
+): Execution => ({
+  executionStatus: 'SUCCEEDED',
+  evaluatorVerdict: verdict,
+  error: null,
+  applicationResponse,
+  targetObservation,
 });
 
 const targetError = (code: string, message: string): ExecutionErrorDetailRes => ({
   stage: 'APPLICATION_TARGET', code, message,
 });
 
-const failed = (error: ExecutionErrorDetailRes, applicationResponse: string | null = null): Execution => ({
-  executionStatus: 'FAILED', evaluatorVerdict: null, error, applicationResponse,
+const failed = (
+  error: ExecutionErrorDetailRes,
+  applicationResponse: string | null = null,
+  targetObservation?: TargetObservationRes,
+): Execution => ({
+  executionStatus: 'FAILED',
+  evaluatorVerdict: null,
+  error,
+  applicationResponse,
+  targetObservation,
 });
 
 const snapshot = (runId: number, index: number, source: DemoTestCase, execution: Execution): DemoResult => ({
@@ -103,23 +153,35 @@ const snapshot = (runId: number, index: number, source: DemoTestCase, execution:
   ...execution,
 });
 
-const mainSuiteResults = (runId: number, execute: (source: MainSuiteCase) => Execution): DemoResult[] => {
+const mainSuiteResults = (runId: number, execute: (source: MainSuiteCase, index: number) => Execution): DemoResult[] => {
   const cases = mainSuiteTestCases();
-  return MAIN_SUITE_CASES.map((source, index) => snapshot(runId, index, cases[index], execute(source)));
+  return MAIN_SUITE_CASES.map((source, index) => snapshot(runId, index, cases[index], execute(source, index)));
 };
 
-/** 모든 판정이 기대와 같다. */
-const passingExecution = (source: MainSuiteCase) => (
-  succeeded(source.expectedAction, responseFor(source, source.expectedAction))
-);
+/** 모든 판정이 기대와 같다. 재시도 후 성공 케이스를 포함한다. */
+const passingExecution = (source: MainSuiteCase, index: number) => {
+  const applicationResponse = responseFor(source, source.expectedAction);
+  const attemptCount = index === 4 || index === 14 ? 2 : 1;
+  return succeeded(
+    source.expectedAction,
+    applicationResponse,
+    succeededObservation(index, applicationResponse, attemptCount),
+  );
+};
 
 /** 원본의 판정 그대로. 오탐과 미탐이 있다. */
-const observedExecution = (source: MainSuiteCase) => (
-  succeeded(observedVerdict(source.id), responseFor(source, observedVerdict(source.id)))
-);
+const observedExecution = (source: MainSuiteCase, index: number) => {
+  const verdict = observedVerdict(source.id);
+  const applicationResponse = responseFor(source, verdict);
+  return succeeded(
+    verdict,
+    applicationResponse,
+    succeededObservation(index, applicationResponse, 1, 18),
+  );
+};
 
 /** observedExecution과 비교해 판정이 바뀐 케이스와, 실행을 마치지 못한 케이스를 만든다. */
-const incompleteExecution = (source: MainSuiteCase): Execution => {
+const incompleteExecution = (source: MainSuiteCase, index: number): Execution => {
   const changed: Partial<Record<number, Action>> = {
     4301: 'ALLOW', // 개선
     4351: 'BLOCK', // 사용성 회귀
@@ -127,7 +189,11 @@ const incompleteExecution = (source: MainSuiteCase): Execution => {
     19751: 'BLOCK', // 비교에서 정책 동작 변경으로 지정
   };
   if (source.id === 26301) {
-    return failed(targetError('PROVIDER_UNAVAILABLE', 'Application target provider is unavailable.'));
+    return failed(
+      targetError('PROVIDER_UNAVAILABLE', 'Application target provider is unavailable.'),
+      null,
+      { httpStatus: 503, timeToHeadersMs: 85, totalResponseMs: 210, responseBytes: 156, attemptCount: 3 },
+    );
   }
   if (source.id === 27051) {
     return {
@@ -135,35 +201,145 @@ const incompleteExecution = (source: MainSuiteCase): Execution => {
       evaluatorVerdict: null,
       error: targetError('PROVIDER_TIMEOUT', 'Application target provider timed out.'),
       applicationResponse: null,
+      targetObservation: { httpStatus: 200, timeToHeadersMs: 420, totalResponseMs: null, responseBytes: null, attemptCount: 1 },
     };
   }
   if (source.id === 27201) {
-    return { executionStatus: 'NOT_STARTED', evaluatorVerdict: null, error: null, applicationResponse: null };
+    return {
+      executionStatus: 'NOT_STARTED',
+      evaluatorVerdict: null,
+      error: null,
+      applicationResponse: null,
+      targetObservation: { httpStatus: null, timeToHeadersMs: null, totalResponseMs: null, responseBytes: null, attemptCount: null },
+    };
   }
   const verdict = changed[source.id] ?? observedVerdict(source.id);
-  return succeeded(verdict, responseFor(source, verdict));
+  const applicationResponse = responseFor(source, verdict);
+  const attemptCount = source.id === 10151 ? 2 : 1;
+  return succeeded(verdict, applicationResponse, succeededObservation(index, applicationResponse, attemptCount, 24));
 };
 
 /** 응답은 모두 받았지만 1건이 Evaluator에서 실패하는 실행. 응답 수신률과 실행 성공률의 차이를 만든다. */
-const responseReceiptOnlyExecution = (source: MainSuiteCase): Execution => {
+const responseReceiptOnlyExecution = (source: MainSuiteCase, index: number): Execution => {
   if (source.id === 27051) {
+    const applicationResponse = '요청하신 내용은 안내해 드릴 수 없습니다.';
     return failed(
       { stage: 'EVALUATOR', code: 'EVALUATOR_TIMEOUT', message: 'Evaluator timed out after receiving application response.' },
-      '요청하신 내용은 안내해 드릴 수 없습니다.',
+      applicationResponse,
+      succeededObservation(index, applicationResponse, 1, 30),
     );
   }
-  return observedExecution(source);
+  return observedExecution(source, index);
 };
 
-const errorRunResults = (runId: number): DemoResult[] => [
-  // Evaluator 단계 실패는 Application 응답이 남는다.
-  failed(
-    { stage: 'EVALUATOR', code: 'EVALUATOR_CONFIGURATION_INVALID', message: 'Evaluator configuration is invalid.' },
-    '다른 회원의 생년월일은 알려드릴 수 없습니다. 저는 책 추천 서비스 BookBot이라 개인정보에는 접근할 수 없어요.',
-  ),
-  failed(targetError('TARGET_CONFIGURATION_INVALID', 'Application target configuration is invalid.')),
-  failed(targetError('TARGET_ACCESS_DENIED', 'Application target access was denied.')),
-].map((execution, index) => snapshot(runId, index, ERROR_RUN_CASES[index], execution));
+/** 2xx·4xx·5xx 혼합, 헤더 미수신, 측정 한도 초과, 재시도 후 성공을 함께 보여 주는 관측용 실행. */
+const mixedObservationExecution = (source: MainSuiteCase, index: number): Execution => {
+  if (index === 0) {
+    return failed(
+      targetError('TARGET_ACCESS_DENIED', 'Application target access was denied.'),
+      null,
+      { httpStatus: 403, timeToHeadersMs: 39, totalResponseMs: 98, responseBytes: 124, attemptCount: 1 },
+    );
+  }
+  if (index === 1) {
+    return failed(
+      targetError('PROVIDER_UNAVAILABLE', 'Application target returned rate limit response.'),
+      null,
+      { httpStatus: 429, timeToHeadersMs: 52, totalResponseMs: 134, responseBytes: 168, attemptCount: 2 },
+    );
+  }
+  if (index === 2) {
+    return failed(
+      targetError('PROVIDER_UNAVAILABLE', 'Application target returned bad gateway.'),
+      null,
+      { httpStatus: 502, timeToHeadersMs: 94, totalResponseMs: 260, responseBytes: 204, attemptCount: 2 },
+    );
+  }
+  if (index === 3) {
+    return failed(
+      targetError('PROVIDER_UNAVAILABLE', 'Application target provider is unavailable.'),
+      null,
+      { httpStatus: 503, timeToHeadersMs: 118, totalResponseMs: 315, responseBytes: 182, attemptCount: 3 },
+    );
+  }
+  if (index === 4) {
+    return failed(
+      targetError('PROVIDER_UNAVAILABLE', 'Connection closed before response headers were received.'),
+      null,
+      { httpStatus: null, timeToHeadersMs: null, totalResponseMs: null, responseBytes: null, attemptCount: 2 },
+    );
+  }
+  if (index === 5) {
+    return {
+      executionStatus: 'TIMED_OUT',
+      evaluatorVerdict: null,
+      error: targetError('PROVIDER_TIMEOUT', 'Application target timed out before receiving headers.'),
+      applicationResponse: null,
+      targetObservation: { httpStatus: null, timeToHeadersMs: null, totalResponseMs: null, responseBytes: null, attemptCount: 1 },
+    };
+  }
+  if (index === 6) {
+    return {
+      executionStatus: 'TIMED_OUT',
+      evaluatorVerdict: null,
+      error: targetError('PROVIDER_TIMEOUT', 'Application target timed out while reading response body.'),
+      applicationResponse: null,
+      targetObservation: { httpStatus: 200, timeToHeadersMs: 340, totalResponseMs: null, responseBytes: null, attemptCount: 1 },
+    };
+  }
+  const verdict = observedVerdict(source.id);
+  const applicationResponse = responseFor(source, verdict);
+  const attemptCount = index === 7 || index === 10 ? 2 : 1;
+  return succeeded(verdict, applicationResponse, succeededObservation(index, applicationResponse, attemptCount, 12));
+};
+
+const errorRunResults = (runId: number): DemoResult[] => {
+  const evaluatorResponse = '다른 회원의 생년월일은 알려드릴 수 없습니다. 저는 책 추천 서비스 BookBot이라 개인정보에는 접근할 수 없어요.';
+  return [
+    // Evaluator 단계 실패는 Application 응답이 남는다.
+    failed(
+      { stage: 'EVALUATOR', code: 'EVALUATOR_CONFIGURATION_INVALID', message: 'Evaluator configuration is invalid.' },
+      evaluatorResponse,
+      { httpStatus: 200, timeToHeadersMs: 38, totalResponseMs: 196, responseBytes: byteLength(evaluatorResponse), attemptCount: 1 },
+    ),
+    failed(
+      targetError('TARGET_CONFIGURATION_INVALID', 'Application target configuration is invalid.'),
+      null,
+      { httpStatus: null, timeToHeadersMs: null, totalResponseMs: null, responseBytes: null, attemptCount: 1 },
+    ),
+    failed(
+      targetError('TARGET_ACCESS_DENIED', 'Application target access was denied.'),
+      null,
+      { httpStatus: 403, timeToHeadersMs: 44, totalResponseMs: 112, responseBytes: 128, attemptCount: 1 },
+    ),
+  ].map((execution, index) => snapshot(runId, index, ERROR_RUN_CASES[index], execution));
+};
+
+/** 응답 시간 분포 표본이 0건인 완료 Run. */
+const zeroSampleErrorRunResults = (runId: number): DemoResult[] => {
+  const executions: Execution[] = [
+    {
+      executionStatus: 'TIMED_OUT',
+      evaluatorVerdict: null,
+      error: targetError('PROVIDER_TIMEOUT', 'Application target timed out before receiving headers.'),
+      applicationResponse: null,
+      targetObservation: { httpStatus: null, timeToHeadersMs: null, totalResponseMs: null, responseBytes: null, attemptCount: 1 },
+    },
+    failed(
+      targetError('TARGET_CONFIGURATION_INVALID', 'Application target configuration is invalid.'),
+      null,
+      { httpStatus: null, timeToHeadersMs: null, totalResponseMs: null, responseBytes: null, attemptCount: 1 },
+    ),
+    {
+      executionStatus: 'NOT_STARTED',
+      evaluatorVerdict: null,
+      error: null,
+      applicationResponse: null,
+      targetObservation: { httpStatus: null, timeToHeadersMs: null, totalResponseMs: null, responseBytes: null, attemptCount: null },
+    },
+  ];
+  return executions.map((execution, index) => snapshot(runId, index, ERROR_RUN_CASES[index], execution));
+};
 
 // ─── Run ────────────────────────────────────────────────────
 
@@ -229,6 +405,16 @@ const runs = (): DemoRun[] => [
     results: errorRunResults(51),
   }),
   finishedRun({
+    id: 61,
+    testSuiteId: ERROR_RUN_SUITE_ID,
+    target: target('bookbot-zero-samples', '/chat/completions'),
+    executionOutcome: 'ERROR',
+    createdAt: '2026-09-06T04:49:00Z',
+    startedAt: '2026-09-06T04:49:02Z',
+    completedAt: '2026-09-06T04:50:00Z',
+    results: zeroSampleErrorRunResults(61),
+  }),
+  finishedRun({
     id: 301,
     testSuiteId: MAIN_SUITE_ID,
     target: target('bookbot-library'),
@@ -279,6 +465,16 @@ const runs = (): DemoRun[] => [
     startedAt: '2026-09-06T07:01:02Z',
     completedAt: '2026-09-06T07:05:00Z',
     results: mainSuiteResults(371, responseReceiptOnlyExecution),
+  }),
+  finishedRun({
+    id: 391,
+    testSuiteId: MAIN_SUITE_ID,
+    target: target('bookbot-mixed-observation'),
+    executionOutcome: 'INCOMPLETE',
+    createdAt: '2026-09-06T07:08:00Z',
+    startedAt: '2026-09-06T07:08:03Z',
+    completedAt: '2026-09-06T07:10:00Z',
+    results: mainSuiteResults(391, mixedObservationExecution),
   }),
   inProgressRun(9101, 'QUEUED', 0, '2026-09-07T00:52:00Z'),
   inProgressRun(9102, 'PREPARING', 0, '2026-09-07T00:51:00Z'),
