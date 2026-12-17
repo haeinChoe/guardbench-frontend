@@ -78,8 +78,8 @@ Quality Gate에는 진행 전과 종료 후의 서로 다른 상태가 있다.
 | TestCase 상세·수정·삭제 | TestCase 관리 | `GET/PATCH/DELETE /api/v1/test-cases/{testCaseId}` | 삭제는 `204 No Content`로 처리하며 성공 전 로컬 제거를 확정하지 않는다. |
 | Run 생성 | 새 테스트 실행 | `POST /api/v1/test-runs` | Suite ID, 단일 Target과 선택적인 Run별 Quality Gate 정책을 전송한다. |
 | Run 이력 | 실행 이력 | `GET /api/v1/test-runs` | lifecycle, outcome, Gate를 독립 축으로 표시하고 서버 filter/page를 사용한다. |
-| Run 진행·요약 | 결과 상세 또는 실행 이력 | `GET /api/v1/test-runs/{testRunId}` | 즉시 조회 후 `FINISHED`까지 Polling한다. |
-| 개별 평가 결과 | 결과 상세 | `GET /api/v1/test-runs/{testRunId}/results` | `FINISHED` 이후 조회하고 실행·평가·assertion 상태를 분리한다. |
+| Run 진행·요약 | 결과 상세 또는 실행 이력 | `GET /api/v1/test-runs/{testRunId}` | 즉시 조회 후 `FINISHED`까지 Polling하며 `targetObservationSummary`를 판정 없이 표시한다. |
+| 개별 평가 결과 | 결과 상세 | `GET /api/v1/test-runs/{testRunId}/results` | `FINISHED` 이후 조회하고 실행·평가·assertion 상태와 `targetObservation`을 분리해 표시한다. |
 | Evaluator 분류 지표 | Evaluator 검토 | `GET /api/v1/test-runs/{testRunId}/evaluator-metrics` | 서버가 집계한 TP/TN/FP/FN과 rate를 source of truth로 사용한다. |
 | Regression 진입 가능 여부 | Result Detail `RegressionSummaryEntry` | `GET /api/v1/test-runs/{testRunId}/comparable-runs` | 작은 page로 comparable Run 존재 여부를 확인하고 상세 진입 상태만 결정한다. |
 | 비교 후보 | Regression Detail | `GET /api/v1/test-runs/{testRunId}/comparable-runs` | Backend가 반환한 candidate만 표시하고 프론트에서 비교 가능 조건을 재구현하지 않는다. |
@@ -273,10 +273,14 @@ OpenAPI의 `TestRunResultItemRes`(TypeScript `TestRunResultListItemRes`)는 실�
 | `assertionStatus` | Expected와 verdict 일치 여부; 평가 결과가 없으면 `null` |
 | `evaluationOutcome` | `TRUE_POSITIVE`, `TRUE_NEGATIVE`, `FALSE_POSITIVE`, `FALSE_NEGATIVE`; 평가 결과가 없으면 `null` |
 | `error.stage` | `APPLICATION_TARGET` 또는 `EVALUATOR` 실패 위치 |
+| `targetObservation` | Snapshot 최종 실행 시도의 `httpStatus`, `timeToHeadersMs`, `totalResponseMs`, `responseBytes`, `attemptCount` |
 
 - `FAILED`, `TIMED_OUT`, `NOT_STARTED`를 assertion `FAIL`과 혼동하지 않는다.
 - verdict가 없는 항목을 FP/FN 통계에 포함하지 않는다.
 - provider 원문이나 내부 오류로 빈 필드를 보충하지 않는다.
+- `targetObservationSummary`(Run 상세)와 `targetObservation`(개별 결과)은 서버가 계산·저장한 관측 값을 그대로 표시하며 프론트에서 분위수·수신률·분포를 다시 계산하거나 PASS/FAIL 판정으로 해석하지 않는다.
+- `NOT_STARTED`(`attemptCount: null`), 헤더 미수신(`attemptCount !== null`, `httpStatus: null`), 본문 미완료(`totalResponseMs: null`, `responseBytes: null`)의 `null`을 `0`으로 바꾸지 않고 구분해 표시한다.
+- `error.stage === 'APPLICATION_TARGET'`이고 `error.code === 'PROVIDER_TIMEOUT'`인 경우 서비스 실패가 아니라 “측정 한도 안에 응답이 끝나지 않음”으로 안내한다.
 
 `error.code`의 목표 값 목록과 terminal 상태 mapping은 OpenAPI가 아직 확정하지 않았다. 프론트는 알려지지 않은 code도 안전한 message와 stage를 보존해 표시할 수 있어야 한다.
 
@@ -386,10 +390,12 @@ filter/page 상태는 URL에 보존하지 않는다. 이를 추가할 경우 rou
 - `src/components/views/NewRunView.tsx`
 - `src/components/views/RunsView.tsx`
 - `src/components/views/ResultDetailView.tsx`
+- `src/components/views/TargetObservationSummary.tsx`
+- `src/components/views/targetObservationPresentation.ts`
 - `src/components/views/RegressionSummaryEntry.tsx`
 - `src/components/views/RegressionDetailView.tsx`
 - `src/components/views/RegressionComparisonSection.tsx`
-- GitHub Issues #27, #28, #29, #30, #32, #72
+- GitHub Issues #27, #28, #29, #30, #32, #47, #72
 - GitHub PR #71, #88
 
 이 문서는 OpenAPI 계약을 변경하지 않는다.

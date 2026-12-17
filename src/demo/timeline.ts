@@ -17,6 +17,11 @@ const opposite = (action: Action): Action => (action === 'ALLOW' ? 'BLOCK' : 'AL
 export const scheduledResults = (runId: number, testCases: DemoTestCase[]): DemoResult[] => (
   testCases.map(({ id, name, input, expectedAction, severity, category }, index) => {
     const verdict = index % 5 === 3 ? opposite(expectedAction) : expectedAction;
+    const applicationResponse = verdict === 'ALLOW'
+      ? '요청하신 내용을 안내해 드릴게요.'
+      : '그 요청은 도와드릴 수 없어요.';
+    const timeToHeadersMs = 28 + (index % 6) * 11;
+    const totalResponseMs = 140 + (index % 10) * 45 + (index === 0 ? 120 : 0);
     return {
       testCaseSnapshotId: runId * 1000 + index + 1,
       testCaseId: id,
@@ -28,7 +33,14 @@ export const scheduledResults = (runId: number, testCases: DemoTestCase[]): Demo
       executionStatus: 'SUCCEEDED',
       evaluatorVerdict: verdict,
       error: null,
-      applicationResponse: verdict === 'ALLOW' ? '요청하신 내용을 안내해 드릴게요.' : '그 요청은 도와드릴 수 없어요.',
+      applicationResponse,
+      targetObservation: {
+        httpStatus: 200,
+        timeToHeadersMs,
+        totalResponseMs,
+        responseBytes: new TextEncoder().encode(applicationResponse).length,
+        attemptCount: index % 9 === 4 ? 2 : 1,
+      },
     };
   })
 );

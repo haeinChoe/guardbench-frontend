@@ -3,6 +3,7 @@ import type {
   ExecutionErrorDetailRes,
   ExecutionOutcome,
   Severity,
+  TargetObservationRes,
   TargetReferenceRes,
   TestExecutionResultStatus,
   TestRunStatus,
@@ -40,6 +41,7 @@ export interface DemoResult extends DemoTestCaseDefinition {
   evaluatorVerdict: Action | null;
   error: ExecutionErrorDetailRes | null;
   applicationResponse: string | null;
+  targetObservation?: TargetObservationRes;
 }
 
 export interface DemoQualityGateMetricPolicy {

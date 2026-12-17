@@ -69,6 +69,34 @@ export interface QualityGateMetricRes {
   passed: boolean | null;
 }
 
+export interface TargetResponseTimeStatsRes {
+  sampleCount: number;
+  p50Ms: number | null;
+  p95Ms: number | null;
+  p99Ms: number | null;
+  maxMs: number | null;
+}
+
+export interface TargetHttpStatusCountRes {
+  httpStatus: number;
+  count: number;
+}
+
+export interface TargetObservationSummaryRes {
+  responseTimeMs: TargetResponseTimeStatsRes;
+  timeoutCount: number;
+  httpStatusCounts: TargetHttpStatusCountRes[];
+  noHeaderCount: number;
+}
+
+export interface TargetObservationRes {
+  httpStatus: number | null;
+  timeToHeadersMs: number | null;
+  totalResponseMs: number | null;
+  responseBytes: number | null;
+  attemptCount: number | null;
+}
+
 export interface TestRunDetailRes {
   id: number;
   testSuiteId: number;
@@ -78,6 +106,7 @@ export interface TestRunDetailRes {
   target: TargetReferenceRes;
   executionOutcome: ExecutionOutcome | null;
   qualityGate: QualityGateRes | null;
+  targetObservationSummary: TargetObservationSummaryRes;
   createdAt: string;
   startedAt: string | null;
   completedAt: string | null;
@@ -145,6 +174,7 @@ export interface TestRunResultListItemRes {
   evaluationOutcome: EvaluationOutcome | null;
   attentionType: TestRunResultAttentionType | null;
   error: ExecutionErrorDetailRes | null;
+  targetObservation: TargetObservationRes;
 }
 
 export interface TestRunResultDetailRes extends TestRunResultListItemRes {

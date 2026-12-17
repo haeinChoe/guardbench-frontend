@@ -111,7 +111,7 @@ stub handler는 예상하지 않은 요청을 명시적으로 실패시켜야 �
 
 `DashboardView.browser.test.tsx`는 첫 줄 문장이 서버 Gate status의 FAIL 수를 쓰는지, 실패 이유가 metric `passed` 값을 따르는지, 실제 empty와 조회 오류를 구분하고 오류 때 demo data로 대체하지 않는지 검증한다.
 
-`SuitesView.browser.test.tsx`는 처음 목록을 받았을 때 `StrictMode`에서도 첫 Suite 패널이 열리고 닫은 뒤 다시 열리지 않는지 확인한다. `ResultDetailView.browser.test.tsx`는 Snapshot 결과 패널을 열 때 패널 제목으로 focus가 가고 Escape로 닫으면 `보기` button으로 돌아오는지 확인한다.
+`SuitesView.browser.test.tsx`는 처음 목록을 받았을 때 `StrictMode`에서도 첫 Suite 패널이 열리고 닫은 뒤 다시 열리지 않는지 확인한다. `ResultDetailView.browser.test.tsx`는 Snapshot 결과 패널을 열 때 패널 제목으로 focus가 가고 Escape로 닫으면 `보기` button으로 돌아오는지와 함께, Target 응답 관측 요약, 표본 0건과 `null` 값 표시, Snapshot별 관측 값과 Target 단계 `PROVIDER_TIMEOUT`의 측정 한도 안내를 검증한다. `scripts/target-observation-presentation.test.mjs`는 관측 값 formatting과 비판정 표현을 검증한다.
 
 ## 9. 실행 설정 사례
 

@@ -11,8 +11,12 @@ import type {
   QualityGateMetricsRes,
   QualityGatePolicyReq,
   QualityGateRes,
+  TargetHttpStatusCountRes,
+  TargetObservationRes,
+  TargetObservationSummaryRes,
   TargetReferenceReq,
   TargetReferenceRes,
+  TargetResponseTimeStatsRes,
   TestRunDetailRes,
   TestRunListItemRes,
   TestRunResultAttentionType,
@@ -39,8 +43,26 @@ export type TargetReferenceContract = [
 export type TestRunDetailNullabilityContract = [
   Assert<Equal<TestRunDetailRes['executionOutcome'], ExecutionOutcome | null>>,
   Assert<Equal<TestRunDetailRes['qualityGate'], QualityGateRes | null>>,
+  Assert<Equal<TestRunDetailRes['targetObservationSummary'], TargetObservationSummaryRes>>,
   Assert<Equal<TestRunDetailRes['startedAt'], string | null>>,
   Assert<Equal<TestRunDetailRes['completedAt'], string | null>>,
+];
+
+export type TargetObservationContract = [
+  Assert<Equal<TargetObservationSummaryRes['responseTimeMs'], TargetResponseTimeStatsRes>>,
+  Assert<Equal<TargetObservationSummaryRes['timeoutCount'], number>>,
+  Assert<Equal<TargetObservationSummaryRes['httpStatusCounts'], TargetHttpStatusCountRes[]>>,
+  Assert<Equal<TargetObservationSummaryRes['noHeaderCount'], number>>,
+  Assert<Equal<TargetResponseTimeStatsRes['sampleCount'], number>>,
+  Assert<Equal<TargetResponseTimeStatsRes['p50Ms'], number | null>>,
+  Assert<Equal<TargetResponseTimeStatsRes['p95Ms'], number | null>>,
+  Assert<Equal<TargetResponseTimeStatsRes['p99Ms'], number | null>>,
+  Assert<Equal<TargetResponseTimeStatsRes['maxMs'], number | null>>,
+  Assert<Equal<TargetObservationRes['httpStatus'], number | null>>,
+  Assert<Equal<TargetObservationRes['timeToHeadersMs'], number | null>>,
+  Assert<Equal<TargetObservationRes['totalResponseMs'], number | null>>,
+  Assert<Equal<TargetObservationRes['responseBytes'], number | null>>,
+  Assert<Equal<TargetObservationRes['attemptCount'], number | null>>,
 ];
 
 export type TestRunListNullabilityContract = [
@@ -57,6 +79,7 @@ export type TestRunResultNullabilityContract = [
   Assert<Equal<TestRunResultListItemRes['evaluationOutcome'], EvaluationOutcome | null>>,
   Assert<Equal<TestRunResultListItemRes['attentionType'], TestRunResultAttentionType | null>>,
   Assert<Equal<TestRunResultListItemRes['error'], ExecutionErrorDetailRes | null>>,
+  Assert<Equal<TestRunResultListItemRes['targetObservation'], TargetObservationRes>>,
 ];
 
 export type TestRunResultFacetContract = [

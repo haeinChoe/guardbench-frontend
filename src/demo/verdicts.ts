@@ -4,6 +4,7 @@ import type {
   QualityGateMetricRes,
   QualityGateMetricsRes,
   QualityGateRes,
+  TargetObservationRes,
   TestRunResultAttentionType,
 } from '../services/testRunService';
 import type { DemoQualityGateMetricPolicy, DemoResult, DemoRun } from './types';
@@ -35,7 +36,8 @@ const utf8ByteLength = (text: string | null) => (
   text === null ? null : new TextEncoder().encode(text).length
 );
 
-export const targetObservationOf = (result: DemoResult) => {
+export const targetObservationOf = (result: DemoResult): TargetObservationRes => {
+  if (result.targetObservation) return result.targetObservation;
   if (result.executionStatus === 'NOT_STARTED') {
     return {
       httpStatus: null,

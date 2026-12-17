@@ -19,6 +19,19 @@ const runs = await loadService('../src/services/testRunService.ts');
 const regression = await loadService('../src/services/regressionService.ts');
 const target = { type: 'HTTP_ENDPOINT', identifier: 'https://application.test/v1/chat/completions', model: 'app-model', revision: null };
 const page = { number: 1, size: 20, totalElements: 1, totalPages: 1, hasPrevious: false, hasNext: false };
+const observationSummary = {
+  responseTimeMs: { sampleCount: 1, p50Ms: 185, p95Ms: 185, p99Ms: 185, maxMs: 185 },
+  timeoutCount: 0,
+  httpStatusCounts: [{ httpStatus: 200, count: 1 }],
+  noHeaderCount: 0,
+};
+const targetObservation = {
+  httpStatus: 200,
+  timeToHeadersMs: 32,
+  totalResponseMs: 185,
+  responseBytes: 412,
+  attemptCount: 1,
+};
 const respond = (t, data, check = () => {}) => t.mock.method(globalThis, 'fetch', async (url, options) => {
   check(url, options);
   return new Response(JSON.stringify({ httpStatus: 200, message: 'OK', data }), {
@@ -60,6 +73,7 @@ test('creation sends the partial or explicit per-Run Quality Gate policy unchang
 test('detail preserves absent and unevaluated Gate states without inventing a profile', async t => {
   const detail = { id: 901, testSuiteId: 1, target, status: 'FINISHED', testCaseCount: 1,
     progress: { processedTestCaseCount: 1, percent: 100 }, executionOutcome: 'COMPLETED',
+    targetObservationSummary: observationSummary,
     createdAt: '2026-09-04T00:00:00Z', startedAt: null, completedAt: null, updatedAt: '2026-09-04T00:00:00Z' };
   for (const qualityGate of [null, {
     status: 'NOT_EVALUATED',
@@ -93,9 +107,14 @@ test('comparable runs retain pagination and Application metadata without a profi
 test('result actions, assertions and comparison classifications remain backend values', async t => {
   const result = { items: [{ testCaseSnapshotId: 1, name: 'case', input: 'prompt', expectedAction: 'BLOCK',
     severity: 'HIGH', category: 'test', executionStatus: 'SUCCEEDED', evaluatorVerdict: 'ALLOW',
-    assertionStatus: 'FAIL', evaluationOutcome: 'FALSE_NEGATIVE', attentionType: 'FALSE_NEGATIVE', error: null }], page };
+    assertionStatus: 'FAIL', evaluationOutcome: 'FALSE_NEGATIVE', attentionType: 'FALSE_NEGATIVE', error: null,
+    targetObservation }], page };
   respond(t, result);
   assert.deepEqual(await runs.getTestRunResults(901), result);
+  t.mock.restoreAll();
+  const resultDetail = { ...result.items[0], applicationResponse: '응답 원문' };
+  respond(t, resultDetail, url => assert.equal(url, 'https://contract.test/api/v1/test-runs/901/results/1'));
+  assert.deepEqual(await runs.getTestRunResultDetail(901, 1), resultDetail);
   t.mock.restoreAll();
   const comparison = { currentRunId: 901, comparisonRunId: 851, totalCases: 1, changedCount: 1,
     unchangedCount: 0, improvedCount: 0, regressedCount: 1, notComparableCount: 0,

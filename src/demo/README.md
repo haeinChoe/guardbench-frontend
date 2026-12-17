@@ -51,11 +51,11 @@ TC는 TestCase id입니다.
 | Run 상태 | `QUEUED` | Run 9101 (고정) |
 | | `PREPARING` | Run 9102 (고정) |
 | | `RUNNING` | Run 9103 (고정, 12/21 처리) |
-| | `FINISHED` | Run 51, 301, 331, 351 |
+| | `FINISHED` | Run 51, 61, 301, 331, 351, 371, 391 |
 | | 상태 전이 | 세션에서 새로 만든 Run |
 | Run 결과 | `COMPLETED` | Run 301, 331 |
-| | `ERROR` | Run 51 |
-| | `INCOMPLETE` | Run 351 |
+| | `ERROR` | Run 51, 61 |
+| | `INCOMPLETE` | Run 351, 371, 391 |
 | Quality Gate | `PASS` | Run 301 (기본 정책), Run 371 (응답 수신률만 반영) |
 | | `FAIL` | Run 331, 351 (반영 지표 기준 미달) |
 | | `NOT_EVALUATED` | Run 51 (반영한 기대 일치율이 `null`, 비반영 지표 값은 표시) |
@@ -88,6 +88,11 @@ TC는 TestCase id입니다.
 | | 빈 결과 목록 | Run 301의 `FALSE_NEGATIVE` 필터 |
 | | 비교할 과거 Run 없음 | Run 301, 51 |
 | | 페이지 넘김 | Suite 101의 TestCase 21건, Run 301의 결과 21건 (페이지당 20건) |
+| Target 관측 | 2xx·4xx·5xx 혼합 | Run 391 (`200`, `403`, `429`, `502`, `503`) |
+| | 헤더 미수신 | Run 391 TC 4751·5451, Run 51 TC 51, Run 61 TC 1·51 |
+| | 측정 한도 초과 | Run 391 TC 5451(헤더 전)·6951(본문 중), Run 351 TC 27051, Run 61 TC 1 |
+| | 재시도 후 성공 | Run 301 TC 4751·18451, Run 391 TC 8451·12151 (`attemptCount: 2`) |
+| | 표본 0건 Run | Run 61 (`FINISHED`, `sampleCount: 0`), Run 9101·9102 (진행 중) |
 
 `POLICY_BEHAVIOR_CHANGED`는 OpenAPI enum에 있고 화면이 표시하지만, 이 문서를 쓴 시점의 Backend 비교 로직은 이 값을 만들지 않습니다.
 
@@ -125,6 +130,8 @@ OpenAPI의 나머지 오류 code는 요청 조건에 따라 실제 API처럼 응
 | Run 351 | Run 331 판정을 바탕으로 변화 4건, `TIMED_OUT`, `NOT_STARTED`를 작성 |
 | Run 371 | Run 331 판정에 `EVALUATOR_TIMEOUT` 1건을 넣어 응답 수신률만 반영하는 정책으로 작성 |
 | Run 51의 실패 코드 | 원본 |
+| Run 61 | Run 51 구성을 바탕으로 표본 0건(한도 초과·헤더 미수신·미실행)으로 작성 |
+| Run 391 | 2xx·4xx·5xx 혼합, 헤더 미수신, 한도 초과, 재시도 후 성공을 포함해 작성 |
 | Run 9101–9103 | 직접 작성 |
 
 ## 고칠 때
